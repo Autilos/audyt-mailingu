@@ -1,5 +1,5 @@
 {% extends "templates/usluga.twig" %}
-{# Porównywarka newsletterów sklepów (repo Autilos/audyt-mailingu, porownywarka/wp/). 26.11.2026, v3 (+ podwójne potwierdzenie zapisu)
+{# Porównywarka newsletterów sklepów (repo Autilos/audyt-mailingu, porownywarka/wp/). 26.11.2026, v3 (+ podwójne potwierdzenie zapisu); 30.11.2026 + blok „Black Friday w skrzynce” (d.black_friday)
    Wszystkie liczby z jednego pliku: function('mkpk_porownywarka_dane') = uploads/mkpk-porownywarka/dane.json
    (generuje porownywarka/generuj_dane.py). Style zawężone do .usl .pn. Formularz: mu-plugins/mkpk-porownywarka.php. #}
 {% block custom_head %}
@@ -71,6 +71,14 @@
 .usl .pn .pn-doi-br em{font-style:normal;text-align:right;font-weight:700;color:#fff4dc;white-space:nowrap}
 .usl .pn .pn-doi-br em small{font-weight:400;color:var(--szary)}
 .usl .pn .pn-doi-br li.og{border-top:1px solid var(--linia);padding-top:9px;color:var(--zloto)}
+/* Black Friday w skrzynce */
+.usl .pn .pn-bf-kafle{display:grid;grid-template-columns:1fr;gap:12px;margin-top:6px}
+.usl .pn .pn-bf-kafle div{border:1px solid rgba(215,187,121,.35);border-top:3px solid var(--czerw);border-radius:12px;padding:16px 18px;background:linear-gradient(180deg,var(--karta),var(--tlo2))}
+.usl .pn .pn-bf-kafle b{display:block;font-size:2.1rem;line-height:1.1;color:var(--zloto);font-weight:800;margin-bottom:6px}
+.usl .pn .pn-bf-kafle p{margin:0;font-size:.98rem}
+.usl .pn .pn-bf-linia{margin:16px 0 0;font-size:.98rem}
+.usl .pn .pn-bf-wnioski{margin-top:18px;border:1px solid var(--linia);border-radius:12px;padding:18px;background:rgba(41,0,4,.6)}
+.usl .pn .pn-bf-wnioski h3{font-size:1.1rem;margin:0 0 12px}
 /* ciekawostki */
 .usl .pn .pn-ciek{display:grid;grid-template-columns:1fr;gap:12px}
 .usl .pn .pn-ciek div{border:1px solid var(--linia);border-radius:12px;padding:16px 18px;background:rgba(41,0,4,.6)}
@@ -99,12 +107,16 @@
   .usl .pn .pn-karta{padding:26px 28px}
   .usl .pn .pn-dwie{display:grid;grid-template-columns:1fr 1fr;gap:28px}
   .usl .pn .pn-ciek{grid-template-columns:repeat(2,1fr)}
+  .usl .pn .pn-bf-kafle{grid-template-columns:repeat(2,1fr)}
   .usl .pn .pn-doi{grid-template-columns:1fr 1.2fr;gap:32px}
   .usl .pn .pn-sciezki{grid-template-columns:1.25fr 1fr}
   .usl .pn form .pn-dwa{display:grid;grid-template-columns:1fr 1fr;gap:14px}
   .usl .pn form button{justify-self:start}
   .usl .pn .pn-tab th,.usl .pn .pn-tab td{padding:13px 16px}
   .usl .pn .pn-tab td{font-size:1.15rem}
+}
+@media (min-width:1000px){
+  .usl .pn .pn-bf-kafle{grid-template-columns:repeat(3,1fr)}
 }
 @media (max-width:699px){
   .usl .pn form button{width:100%}
@@ -145,6 +157,32 @@
     <p class="pn-uwaga"><b>W tym czasie był Black Week</b>, więc maili z rabatami jest więcej niż w spokojnym miesiącu.</p>
     <a class="pn-btn2" href="#dodaj">Dodaj swój sklep do porównania</a>
   </section>
+
+  {% set bf = d.black_friday ?? null %}
+  {% if bf %}
+  {% set po = bf.porownanie %}
+  <section id="black-friday">
+    <div class="u-kicker">Black Friday w skrzynce · {{ bf.dzien_pl }}</div>
+    <h2>Ile maili przyszło w Black Friday</h2>
+    <div class="pn-bf-kafle">
+      <div><b>{{ bf.maile }}</b><p>maili przyszło {{ bf.dzien_tyg }} {{ bf.dzien_pl }} od {{ bf.sklepy }} z {{ bf.baza }} obserwowanych sklepów.</p></div>
+      {% if po.razy_zwykly %}<div><b>{{ po.razy_zwykly }} raza</b><p>więcej maili niż w zwykły dzień połowy listopada{% if po.razy_przed %} i {{ po.razy_przed }} raza więcej niż w tygodniu przed Black Friday{% endif %}. Na tych samych {{ po.sklepy }} sklepach: {{ po.dzien }} maili wobec typowych {{ po.zwykly }} dziennie w połowie listopada i {{ po.przed }} w tygodniu przed.</p></div>{% endif %}
+      <div><b>{{ bf.szczyt.godzina }}</b><p>o tej godzinie przyszło najwięcej maili ({{ bf.szczyt.maile }}).{% if bf.szczyt_wieczor %} Drugi raz najwięcej przyszło wieczorem, o {{ bf.szczyt_wieczor.godzina }} ({{ bf.szczyt_wieczor.maile }}).{% endif %}</p></div>
+      <div><b>{{ bf.wiecej_niz_jeden }} z {{ bf.sklepy }}</b><p>sklepów, które pisały, wysłało tego dnia 2 maile lub więcej (najwięcej {{ bf.max }}). Średnio {{ bf.srednio }} maila na sklep.</p></div>
+      <div><b>{{ bf.temat_bf }} z {{ bf.maile }}</b><p>tematów zawiera „Black Friday”, „Black Week” albo „BF”, a {{ bf.temat_emoji }} z {{ bf.maile }} ma emoji.</p></div>
+      {% if bf.rabat_najczestszy %}<div><b>{{ bf.rabat_najczestszy|map(r => r ~ '%')|join(' i ') }}</b><p>{{ bf.rabat_najczestszy|length > 1 ? 'to najczęstsze rabaty' : 'to najczęstszy rabat' }} podany w temacie maila. Najwyższy: {{ bf.rabat_najwyzszy }}%.</p></div>{% endif %}
+    </div>
+    {% if bf.branze %}<p class="pn-bf-linia">Najwięcej maili przysłały sklepy z branż: {% for b in bf.branze %}{{ b.nazwa|lower }} ({{ b.maile }}){{ loop.last ? '.' : (loop.revindex == 2 ? ' i ' : ', ') }}{% endfor %}</p>{% endif %}
+    {% if bf.weekend %}<p class="pn-bf-linia">Weekend po Black Friday: {{ bf.weekend|map(w => w.tekst)|join(', ') }}.</p>{% endif %}
+    {% if bf.wnioski %}
+    <div class="pn-bf-wnioski">
+      <h3>Co z tego wynika dla Twojego sklepu</h3>
+      <ul class="pn-wnioski">{% for z in bf.wnioski %}<li>{{ z }}</li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+    <p class="pn-drobne">Liczę {{ bf.baza }} sklepów zapisanych przed {{ bf.dzien_pl }}, jedna skrzynka testowa, maile z {{ bf.dzien_pl }}, czas polski. Bez maili z prośbą o potwierdzenie zapisu, ten sam mail liczę raz. Porównanie z innymi dniami: {{ po.sklepy }} sklepów zapisanych do {{ po.zapis_do_pl }}, bez maili powitalnych; typowy dzień to wartość środkowa z dni {{ po.zwykly_od_pl }}–{{ po.zwykly_do_pl }} i {{ po.przed_od_pl }}–{{ po.przed_do_pl }}.</p>
+  </section>
+  {% endif %}
 
   <section id="branze">
     <div class="u-kicker">Porównanie branż</div>

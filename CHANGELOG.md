@@ -1,5 +1,13 @@
 # Zmiany
 
+## Porównywarka: blok „Black Friday w skrzynce” — 2026-11-30
+
+Skill audytu bez zmian, wersja bez zmian.
+
+- `generuj_dane.py`: nowy klucz `black_friday` w JSON-ie (funkcja `black_friday()`): maile z piątku 27.11 od sklepów zapisanych przed tym dniem (bez potwierdzeń zapisu, ten sam mail raz), szczyt godzinowy rano i od 15:00, sklepy z 2+ mailami, „Black…”/„BF” i emoji w tematach, najczęstszy i najwyższy rabat w temacie, 4 branże (warianty urody i mody łączone), porównanie z medianą dni 13–18.11 i 21–26.11 na sklepach zapisanych do 20.11 (bez powitań), weekend 28–29.11 i 2–3 zdania wniosku. Same liczby — bez nazw sklepów i tematów.
+- Szablon: sekcja `#black-friday` pod nagłówkiem strony (6 kafelków, branże, weekend, wnioski, podpis z metodą). Brak klucza w pliku = sekcji nie ma.
+- `odswiez.sh`: jeśli plik ma blok, sprawdza go też na żywej stronie (sekcja, liczba maili, liczba sklepów w podpisie).
+
 ## 0.3.10 — 2026-11-26
 
 Porównywarka newsletterów: blok „Podwójne potwierdzenie zapisu” i odświeżanie automatem. Skill audytu bez zmian.

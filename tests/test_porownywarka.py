@@ -152,7 +152,81 @@ class Generator(unittest.TestCase):
             self.assertRegex(c["liczba"], r"\d")
 
 
+def zestaw_bf():
+    """Zmyślony Black Friday (27.11): 4 sklepy w bazie, 1 zapisany w dniu BF (poza bazą), duplikat, potwierdzenie, powitanie."""
+    m = []
+    # zwykłe dni 13–18.11 (A i B zapisane do 20.11): po jednym mailu dziennie od A → mediana 1
+    for d in range(13, 19):
+        m.append(mail("Alfa", "Fri, Nov %d, 2026, 10:00 AM" % d, "Nowości %d" % d, "promocja", "sprzedazowy"))
+    # tydzień przed 21–26.11: po 2 maile dziennie (A i B) → mediana 2
+    for d in range(21, 27):
+        m.append(mail("Alfa", "Sat, Nov %d, 2026, 9:00 AM" % d, "BF wkrótce %d" % d, "black-friday", "sprzedazowy"))
+        m.append(mail("Beta", "Sat, Nov %d, 2026, 6:00 PM" % d, "Black Week %d" % d, "black-friday", "sprzedazowy"))
+    bf = "Fri, Nov 27, 2026, %s"
+    m += [mail("Alfa", bf % "9:00 AM", "Black Friday -30% 🔥", "black-friday", "sprzedazowy", "30%"),
+          mail("Alfa", bf % "9:00 AM", "Black Friday -30% 🔥", "black-friday", "sprzedazowy", "30%"),  # duplikat
+          mail("Alfa", bf % "6:00 PM", "Ostatnie godziny -80% ⏰", "black-friday", "sprzedazowy", "80%"),
+          mail("Alfa", bf % "8:00 PM", "Już po BF? Nie! -40%", "black-friday", "sprzedazowy", "40%"),
+          mail("Beta", bf % "9:30 AM", "Do -30% na wszystko ♡", "black-friday", "sprzedazowy", "30%"),
+          mail("Beta", bf % "9:45 AM", "Witaj w klubie", "powitalny", "niesprzedazowy"),  # powitanie liczy się w dniu BF
+          mail("Gamma", bf % "6:30 PM", "Potwierdź zapis", "potwierdzenie", "niesprzedazowy"),  # potwierdzenie — nie
+          mail("Delta", bf % "11:00 AM", "Black Friday " + TAJNE, "black-friday", "sprzedazowy"),
+          mail("Nowy", bf % "11:00 AM", "Hej", "promocja", "sprzedazowy")]  # zapisany 27.11 — poza bazą
+    m.append(mail("Alfa", "Sat, Nov 28, 2026, 9:00 AM", "Weekend", "black-friday", "sprzedazowy"))
+    sklepy = [
+        {"nazwa": "Alfa", "branza": "Odzież/obuwie", "status": "zapisany", "zapis": "2026-11-02"},
+        {"nazwa": "Beta", "branza": "Beauty/perfumy", "status": "zapisany", "zapis": "2026-11-10"},
+        {"nazwa": "Gamma", "branza": "Moda", "status": "zapisany", "zapis": "2026-11-20"},
+        {"nazwa": "Delta", "branza": "Drogerie", "status": "zapisany", "zapis": "2026-11-25"},
+        {"nazwa": "Nowy", "branza": "Moda", "status": "zapisany", "zapis": "2026-11-27"},
+        {"nazwa": "Kandydat", "branza": "Moda", "status": "brak_formularza", "zapis": "2026-11-01"},
+    ]
+    return [x for x, _ in m], {k["klucz"]: k for _, k in m}, sklepy
+
+
+class BlackFriday(unittest.TestCase):
+    def setUp(self):
+        self.b = g.black_friday(*zestaw_bf())
+
+    def test_liczby_dnia(self):
+        b = self.b
+        self.assertEqual((b["baza"], b["maile"], b["sklepy"]), (4, 6, 3))  # bez duplikatu, potwierdzenia i „Nowego”
+        self.assertEqual((b["srednio"], b["max"], b["wiecej_niz_jeden"]), ("2,0", 3, 2))
+        self.assertEqual(b["szczyt"], {"godzina": "9:00", "maile": 3})
+        self.assertEqual(b["szczyt_wieczor"], {"godzina": "18:00", "maile": 1})  # remis 18 i 20 → wcześniejsza
+        self.assertEqual((b["temat_bf"], b["temat_emoji"]), (3, 2))  # „♡” to nie emoji; „Witaj” bez BF
+        self.assertEqual((b["rabat_najczestszy"], b["rabat_najwyzszy"]), ([30], 80))
+
+    def test_branze_laczone(self):
+        self.assertEqual(self.b["branze"], [{"nazwa": "Moda", "maile": 3}, {"nazwa": "Uroda", "maile": 3}])
+
+    def test_porownanie_ta_sama_grupa(self):
+        p = self.b["porownanie"]
+        # grupa: zapisani do 20.11 (Alfa, Beta, Gamma); w BF bez powitań i potwierdzeń: Alfa 3 + Beta 1
+        self.assertEqual((p["sklepy"], p["zwykly"], p["przed"], p["dzien"]), (3, "1", "2", 4))
+        self.assertEqual((p["razy_zwykly"], p["razy_przed"]), ("4,0", "2,0"))
+
+    def test_weekend_i_wnioski(self):
+        self.assertEqual(self.b["weekend"][0]["tekst"], "w sobotę 28.11 – 1 mail od 1 sklepu")
+        self.assertEqual(len(self.b["weekend"]), 1)  # niedziela bez maili — pomijamy
+        self.assertTrue(2 <= len(self.b["wnioski"]) <= 3)
+
+    def test_bez_nazw_i_tematow(self):
+        tekst = json.dumps(self.b, ensure_ascii=False)
+        for zakazane in ("Alfa", "Beta", "Delta", TAJNE, "Ostatnie godziny", "🔥"):
+            self.assertNotIn(zakazane, tekst)
+
+    def test_brak_maili_w_dniu(self):
+        maile, klas, sklepy = zestaw()
+        self.assertIsNone(g.black_friday(maile, klas, sklepy))
+
+
 class Pomocnicze(unittest.TestCase):
+    def test_branze_black_friday(self):
+        self.assertEqual([g.branza_bf(x) for x in ("Beauty/perfumy", "beauty/perfumy", "Kosmetyki", "Uroda/kosmetyki",
+                                                   "Drogerie", "Odzież/obuwie", "Podróże/hotele", "")],
+                         ["Uroda"] * 5 + ["Moda", "Podróże/hotele", "Inne"])
+
     def test_branze(self):
         self.assertEqual(g.branza_wspolna("Beauty/perfumy"), "Uroda")
         self.assertEqual(g.branza_wspolna("Podróże/hotele"), "Podróże")

@@ -49,6 +49,18 @@ RE_EMOJI = re.compile("[\U0001F300-\U0001FAFF☀-➿]")
 RE_BLACK = re.compile(r"black|czarn\w* (piątek|tydzień)|cyber", re.I)
 PRZYKLADY_ZACHETY = 4  # ile marek z rabatem w temacie prośby o potwierdzenie pokazujemy z nazwy
 
+# Blok „Black Friday w skrzynce” — jeden dzień (piątek 27.11.2026) na tle zwykłych dni listopada.
+BF_DZIEN = dt.date(2026, 11, 27)
+BF_WEEKEND = (dt.date(2026, 11, 28), dt.date(2026, 11, 29))
+BF_POROWNANIE_ZAPIS_DO = dt.date(2026, 11, 20)  # porównanie dni tylko na sklepach zapisanych do tej daty (ta sama grupa)
+BF_ZWYKLE_DNI = (dt.date(2026, 11, 13), dt.date(2026, 11, 18))  # zwykłe dni połowy listopada (mediana)
+BF_TYDZIEN_PRZED = (dt.date(2026, 11, 21), dt.date(2026, 11, 26))  # tydzień przed Black Friday (mediana)
+BF_POPOLUDNIE_OD = 15  # „drugi szczyt” = najwięcej maili od tej godziny
+RE_BF_TEMAT = re.compile(r"black|\bbf\b", re.I)
+# Emoji w temacie: obrazki z Unicode (bez znaków typu ♡ ♢ ♤ ♧, które są zwykłymi symbolami tekstu).
+RE_EMOJI_BF = re.compile("[\U0001F000-\U0001FAFF\u2300-\u23FF\u2600-\u2660\u2663\u2665\u2666\u2668-\u27BF\u2B00-\u2BFF]")
+RE_RABAT_PROC = re.compile(r"(\d{1,2})\s?%")
+
 
 def najczestsze(licznik, ile, nazwa, limit=4):
     """Najczęstsze wartości razem z remisami na ostatnim miejscu. Za dużo remisów = pusta lista (brak wyraźnego wzoru)."""
@@ -289,6 +301,149 @@ def historia(plik, wynik, dzis):
     return x
 
 
+def branza_bf(b):
+    """Branże do bloku Black Friday: warianty urody i mody łączone, reszta jak na liście sklepów."""
+    b = (b or "").strip()
+    m = b.lower()
+    if m.startswith(("beauty", "uroda")) or m in ("kosmetyki", "drogerie"):
+        return "Uroda"
+    if m == "odzież/obuwie":
+        return "Moda"
+    return b or "Inne"
+
+
+def razy(a, b):
+    """Ile razy więcej, jedno miejsce po przecinku: 49 / 7,5 → „6,5”."""
+    return liczba_pl(zaokr(a / b)) if b else None
+
+
+def bez_zera(x):
+    """Mediana dni do tekstu: 7.5 → „7,5”, 8.0 → „8”."""
+    return str(int(x)) if x == int(x) else liczba_pl(zaokr(x))
+
+
+def maile_dnia(maile, klas, po_nazwie, dzien, baza, bez_typow):
+    """Maile z danego dnia (czas polski z pola „data”) od sklepów z bazy, bez podanych typów,
+    ten sam mail raz: (sklep, temat bez spacji na brzegach, data z minutą). Zwraca [(mail, data, sklep z listy)]."""
+    widziane, wynik = set(), []
+    for m in maile:
+        t = data_maila(m["data"])
+        if t.date() != dzien:
+            continue
+        s = dopasuj_sklep(po_nazwie, m["sklep"])
+        if not s or norm(s["nazwa"]) not in baza:
+            continue
+        if (klas.get(m["klucz"]) or {}).get("typ") in bez_typow:
+            continue
+        klucz = (m["sklep"], (m.get("temat") or "").strip(), t.strftime("%Y-%m-%d %H:%M"))
+        if klucz in widziane:
+            continue
+        widziane.add(klucz)
+        wynik.append((m, t, s))
+    return wynik
+
+
+def black_friday(maile, klas, sklepy, dzien=BF_DZIEN):
+    """Blok „Black Friday w skrzynce”: same liczby (bez nazw sklepów i tematów). Brak maili z tego dnia = None."""
+    po_nazwie = {norm(s["nazwa"]): s for s in sklepy}
+
+    def zapis(s):
+        try:
+            return dt.date.fromisoformat(s.get("zapis") or "")
+        except ValueError:
+            return None
+
+    zapisane = [s for s in sklepy if s.get("status") == "zapisany" and zapis(s)]
+    baza = {norm(s["nazwa"]) for s in zapisane if zapis(s) < dzien}
+    dnia = maile_dnia(maile, klas, po_nazwie, dzien, baza, {"potwierdzenie"})
+    if not dnia:
+        return None
+    na_sklep = collections.Counter(s["nazwa"] for _, _, s in dnia)
+    godz = collections.Counter(t.hour for _, t, _ in dnia)
+    rano = min(godz, key=lambda h: (-godz[h], h))
+    popol = {h: v for h, v in godz.items() if h >= BF_POPOLUDNIE_OD}
+    wieczor = min(popol, key=lambda h: (-popol[h], h)) if popol else None
+    tematy = [(m.get("temat") or "").strip() for m, _, _ in dnia]
+    rabaty = collections.Counter(int(x) for t in tematy for x in set(RE_RABAT_PROC.findall(t)) if int(x) > 0)
+    najcz = sorted(k for k, v in rabaty.items() if v == max(rabaty.values())) if rabaty else []
+    branze = collections.Counter(branza_bf(s.get("branza")) for _, _, s in dnia)
+    wiecej = sum(1 for v in na_sklep.values() if v >= 2)
+
+    # Porównanie z innymi dniami na tej samej grupie sklepów (zapisanych do BF_POROWNANIE_ZAPIS_DO), bez powitań.
+    grupa = {norm(s["nazwa"]) for s in zapisane if zapis(s) <= BF_POROWNANIE_ZAPIS_DO}
+
+    def ile(d):
+        return len(maile_dnia(maile, klas, po_nazwie, d, grupa, {"potwierdzenie", "powitalny"}))
+
+    def mediana(od_do):
+        od, do = od_do
+        return st.median([ile(od + dt.timedelta(days=i)) for i in range((do - od).days + 1)])
+
+    zwykly, przed, w_bf = mediana(BF_ZWYKLE_DNI), mediana(BF_TYDZIEN_PRZED), ile(dzien)
+
+    weekend = []
+    for d in BF_WEEKEND:
+        baza_d = {norm(s["nazwa"]) for s in zapisane if zapis(s) < d}
+        x = maile_dnia(maile, klas, po_nazwie, d, baza_d, {"potwierdzenie"})
+        if x:
+            weekend.append({"dzien_pl": d.strftime("%d.%m"), "dzien_tyg": DNI_W[d.weekday()],
+                            "maile": len(x), "sklepy": len({s["nazwa"] for _, _, s in x})})
+            w = weekend[-1]
+            w["tekst"] = "%s %s – %d %s od %d %s" % (
+                w["dzien_tyg"], w["dzien_pl"], w["maile"], odmiana(w["maile"], "mail", "maile", "maili"),
+                w["sklepy"], "sklepu" if w["sklepy"] == 1 else "sklepów")
+
+    n, n_skl = len(dnia), len(na_sklep)
+    n_bf = sum(1 for t in tematy if RE_BF_TEMAT.search(t))
+    n_emoji = sum(1 for t in tematy if RE_EMOJI_BF.search(t))
+    wynik = {
+        "dzien": dzien.isoformat(), "dzien_pl": dzien.strftime("%d.%m"), "dzien_tyg": DNI_W[dzien.weekday()],
+        "baza": len(baza), "maile": n, "sklepy": n_skl,
+        "srednio": liczba_pl(zaokr(n / n_skl)), "max": max(na_sklep.values()), "wiecej_niz_jeden": wiecej,
+        "szczyt": {"godzina": "%d:00" % rano, "maile": godz[rano]},
+        "szczyt_wieczor": {"godzina": "%d:00" % wieczor, "maile": godz[wieczor]} if wieczor is not None else None,
+        "temat_bf": n_bf, "temat_emoji": n_emoji,
+        "rabat_najczestszy": najcz, "rabat_najwyzszy": max(rabaty) if rabaty else None,
+        "branze": [{"nazwa": k, "maile": v} for k, v in sorted(branze.items(), key=lambda x: (-x[1], x[0]))[:4]],
+        "porownanie": {"sklepy": len(grupa), "zwykly": bez_zera(zwykly), "przed": bez_zera(przed),
+                       "zapis_do_pl": BF_POROWNANIE_ZAPIS_DO.strftime("%d.%m"),
+                       "dzien": w_bf, "razy_zwykly": razy(w_bf, zwykly), "razy_przed": razy(w_bf, przed),
+                       "zwykly_od_pl": BF_ZWYKLE_DNI[0].strftime("%d"), "zwykly_do_pl": BF_ZWYKLE_DNI[1].strftime("%d.%m"),
+                       "przed_od_pl": BF_TYDZIEN_PRZED[0].strftime("%d"), "przed_do_pl": BF_TYDZIEN_PRZED[1].strftime("%d.%m")},
+        "weekend": weekend,
+    }
+    wynik["wnioski"] = wnioski_bf(wynik)
+    return wynik
+
+
+def wnioski_bf(b):
+    """2–3 zdania „co z tego wynika dla małego sklepu” — tylko z liczb bloku, bez zgadywania."""
+    zd = []
+    p = b["porownanie"]
+    if p["razy_zwykly"]:
+        zd.append("W Black Friday Twój mail jest jednym z wielu: w skrzynce było %s raza więcej maili niż "
+                  "w zwykły dzień połowy listopada." % p["razy_zwykly"])
+    if b["maile"]:
+        ile_bf = "Ponad połowa" if 2 * b["temat_bf"] > b["maile"] else "Część"
+        zd.append("%s tematów zawiera „Black Friday”, „Black Week” albo „BF” (%d z %d), więc samo to hasło "
+                  "nie odróżnia Twojego maila od innych." % (ile_bf, b["temat_bf"], b["maile"]))
+    if b["sklepy"] and 2 * b["wiecej_niz_jeden"] < b["sklepy"]:
+        zd.append("Większość sklepów wysłała tego dnia jeden mail, a najwięcej maili przyszło rano, o %s. "
+                  "Mail wysłany o innej godzinie trafia do skrzynki razem z mniejszą liczbą innych maili." % b["szczyt"]["godzina"])
+    return zd[:3]
+
+
+def dopasuj_sklep(po_nazwie, n):
+    """Sklep z listy po nazwie nadawcy: dokładnie po norm(), a jak nie, to po zawieraniu się nazw."""
+    k = norm(n)
+    if k in po_nazwie:
+        return po_nazwie[k]
+    for kk, s in po_nazwie.items():
+        if kk and (kk in k or k in kk):
+            return s
+    return None
+
+
 def wczytaj(katalog):
     with open(os.path.join(katalog, "maile.jsonl"), encoding="utf-8") as f:
         maile = [json.loads(l) for l in f if l.strip()]
@@ -304,13 +459,7 @@ def policz(maile, klas, sklepy, systemy, potwierdzenia, teraz=None):
     po_nazwie = {norm(s["nazwa"]): s for s in sklepy}
 
     def sklep_z_listy(n):
-        k = norm(n)
-        if k in po_nazwie:
-            return po_nazwie[k]
-        for kk, s in po_nazwie.items():
-            if kk and (kk in k or k in kk):
-                return s
-        return None
+        return dopasuj_sklep(po_nazwie, n)
 
     for m in maile:
         m["_dt"] = data_maila(m["data"])
@@ -517,6 +666,7 @@ def main(argv=None):
     potwierdzenia = potwierdzenia_z_monitora(a.zrodlo, maile, klas)
     wynik = policz(maile, klas, sklepy, systemy, potwierdzenia)
     wynik["zrodlo_systemow"] = raport
+    wynik["black_friday"] = black_friday(maile, klas, sklepy)
     if a.historia:
         wynik["podwojne"]["poprzedni"] = historia(a.historia, wynik, wynik["wygenerowano"][:10])
     with open(a.wyjscie, "w", encoding="utf-8") as f:
@@ -527,6 +677,10 @@ def main(argv=None):
           "podwójne potwierdzenie %d z %d (%s%%), z rabatem w temacie %d"
           % (a.wyjscie, wynik["okres"]["od_pl"], wynik["okres"]["do_pl"], l["maile"], l["sklepy_wysylajace"],
              len(wynik["branze"]), l["bez_klasyfikacji"], pp["z_potwierdzeniem"], pp["sklepy"], pp["proc"], pp["z_zacheta"]))
+    bf = wynik["black_friday"]
+    if bf:
+        print("Black Friday %s: %d maili od %d z %d sklepów; %s raza więcej niż w zwykły dzień, %s raza więcej niż tydzień przed"
+              % (bf["dzien_pl"], bf["maile"], bf["sklepy"], bf["baza"], bf["porownanie"]["razy_zwykly"], bf["porownanie"]["razy_przed"]))
     return 0
 
 
