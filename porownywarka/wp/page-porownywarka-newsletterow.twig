@@ -170,7 +170,7 @@
       <div><b>{{ bf.szczyt.godzina }}</b><p>o tej godzinie przyszło najwięcej maili ({{ bf.szczyt.maile }}).{% if bf.szczyt_wieczor %} Drugi raz najwięcej przyszło wieczorem, o {{ bf.szczyt_wieczor.godzina }} ({{ bf.szczyt_wieczor.maile }}).{% endif %}</p></div>
       <div><b>{{ bf.wiecej_niz_jeden }} z {{ bf.sklepy }}</b><p>sklepów, które pisały, wysłało tego dnia 2 maile lub więcej (najwięcej {{ bf.max }}). Średnio {{ bf.srednio }} maila na sklep.</p></div>
       <div><b>{{ bf.temat_bf }} z {{ bf.maile }}</b><p>tematów zawiera „Black Friday”, „Black Week” albo „BF”, a {{ bf.temat_emoji }} z {{ bf.maile }} ma emoji.</p></div>
-      {% if bf.rabat_najczestszy %}<div><b>{{ bf.rabat_najczestszy|map(r => r ~ '%')|join(' i ') }}</b><p>{{ bf.rabat_najczestszy|length > 1 ? 'to najczęstsze rabaty' : 'to najczęstszy rabat' }} podany w temacie maila. Najwyższy: {{ bf.rabat_najwyzszy }}%.</p></div>{% endif %}
+      {% if bf.rabat_najczestszy %}<div><b>{{ bf.rabat_najczestszy|map(r => r ~ '%')|join(' i ') }}</b><p>{{ bf.rabat_najczestszy|length > 1 ? 'to najczęstsze rabaty podane' : 'to najczęstszy rabat podany' }} w temacie maila. Najwyższy: {{ bf.rabat_najwyzszy }}%.</p></div>{% endif %}
     </div>
     {% if bf.branze %}<p class="pn-bf-linia">Najwięcej maili przysłały sklepy z branż: {% for b in bf.branze %}{{ b.nazwa|lower }} ({{ b.maile }}){{ loop.last ? '.' : (loop.revindex == 2 ? ' i ' : ', ') }}{% endfor %}</p>{% endif %}
     {% if bf.weekend %}<p class="pn-bf-linia">Weekend po Black Friday: {{ bf.weekend|map(w => w.tekst)|join(', ') }}.</p>{% endif %}
