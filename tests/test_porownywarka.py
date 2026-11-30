@@ -179,6 +179,7 @@ def zestaw_bf():
         {"nazwa": "Gamma", "branza": "Moda", "status": "zapisany", "zapis": "2026-11-20"},
         {"nazwa": "Delta", "branza": "Drogerie", "status": "zapisany", "zapis": "2026-11-25"},
         {"nazwa": "Nowy", "branza": "Moda", "status": "zapisany", "zapis": "2026-11-27"},
+        {"nazwa": "Epsilon", "branza": "Moda", "status": "zapisany", "zapis": "2026-11-13"},  # w 1. dniu okna 13–18.11
         {"nazwa": "Kandydat", "branza": "Moda", "status": "brak_formularza", "zapis": "2026-11-01"},
     ]
     return [x for x, _ in m], {k["klucz"]: k for _, k in m}, sklepy
@@ -190,7 +191,7 @@ class BlackFriday(unittest.TestCase):
 
     def test_liczby_dnia(self):
         b = self.b
-        self.assertEqual((b["baza"], b["maile"], b["sklepy"]), (4, 6, 3))  # bez duplikatu, potwierdzenia i „Nowego”
+        self.assertEqual((b["baza"], b["maile"], b["sklepy"]), (5, 6, 3))  # bez duplikatu, potwierdzenia i „Nowego”
         self.assertEqual((b["srednio"], b["max"], b["wiecej_niz_jeden"]), ("2,0", 3, 2))
         self.assertEqual(b["szczyt"], {"godzina": "9:00", "maile": 3})
         self.assertEqual(b["szczyt_wieczor"], {"godzina": "18:00", "maile": 1})  # remis 18 i 20 → wcześniejsza
@@ -202,9 +203,25 @@ class BlackFriday(unittest.TestCase):
 
     def test_porownanie_ta_sama_grupa(self):
         p = self.b["porownanie"]
-        # grupa: zapisani do 20.11 (Alfa, Beta, Gamma); w BF bez powitań i potwierdzeń: Alfa 3 + Beta 1
-        self.assertEqual((p["sklepy"], p["zwykly"], p["przed"], p["dzien"]), (3, "1", "2", 4))
-        self.assertEqual((p["razy_zwykly"], p["razy_przed"]), ("4,0", "2,0"))
+        # połowa listopada: zapisani przed 13.11 (Alfa, Beta) — bez Gammy (20.11) i Epsilona (13.11, 1. dzień okna)
+        z = p["zwykly"]
+        self.assertEqual((z["sklepy"], z["zapis_do_pl"], z["mediana"], z["dzien"], z["razy"]), (2, "12.11", "1", 4, "4,0"))
+        # tydzień przed: zapisani przed 21.11 (Alfa, Beta, Gamma, Epsilon); w BF bez powitań i potwierdzeń: Alfa 3 + Beta 1
+        pr = p["przed"]
+        self.assertEqual((pr["sklepy"], pr["zapis_do_pl"], pr["mediana"], pr["dzien"], pr["razy"]), (4, "20.11", "2", 4, "2,0"))
+
+    def test_baza_porownania_tylko_sprzed_okna(self):
+        maile, klas, sklepy = zestaw_bf()
+        for okno, klucz in ((g.BF_ZWYKLE_DNI, "zwykly"), (g.BF_TYDZIEN_PRZED, "przed")):
+            oczek = sum(1 for s in sklepy if s["status"] == "zapisany" and s["zapis"] < okno[0].isoformat())
+            self.assertEqual(self.b["porownanie"][klucz]["sklepy"], oczek)
+        # sklep zapisany w trakcie okna nie może trafić do bazy, nawet jeśli pisał w BF
+        sklepy.append({"nazwa": "Zeta", "branza": "Moda", "status": "zapisany", "zapis": "2026-11-16"})
+        z, k = mail("Zeta", "Fri, Nov 27, 2026, 10:00 AM", "Black Friday", "black-friday", "sprzedazowy")
+        maile.append(z); klas[k["klucz"]] = k
+        b = g.black_friday(maile, klas, sklepy)
+        self.assertEqual((b["porownanie"]["zwykly"]["sklepy"], b["porownanie"]["zwykly"]["dzien"]), (2, 4))
+        self.assertEqual((b["porownanie"]["przed"]["sklepy"], b["porownanie"]["przed"]["dzien"]), (5, 5))
 
     def test_weekend_i_wnioski(self):
         self.assertEqual(self.b["weekend"][0]["tekst"], "w sobotę 28.11 – 1 mail od 1 sklepu")
