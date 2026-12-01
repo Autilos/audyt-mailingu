@@ -13,7 +13,9 @@ def _dzien(n):
     return (DZIS - dt.timedelta(days=n)).isoformat()
 
 
-LISTY = [{"campaignId": "L1", "name": "Newsletter herbaciarni"}, {"campaignId": "L2", "name": "Klienci sklepu"}]
+_ZAPIS = {"email": "double", "api": "single", "import": "single", "webform": "single"}  # formularze bez potwierdzenia
+LISTY = [{"campaignId": "L1", "name": "Newsletter herbaciarni", "optinTypes": _ZAPIS},
+         {"campaignId": "L2", "name": "Klienci sklepu", "optinTypes": _ZAPIS}]
 ROZMIAR = {"L1": 3420, "L2": 1860}
 
 AUTOMATY = [
