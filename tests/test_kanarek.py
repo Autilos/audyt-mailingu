@@ -147,7 +147,7 @@ ID = {"campaignId", "workflowId", "newsletterId", "autoresponderId", "shopId", "
 # W przebiegu „opisowym” zostają też nietknięte statusy, typy i daty, żeby przeszły wszystkie gałęzie kodu.
 STRUKTURA = ID | {"status", "type", "unit", "platform", "currency", "isActive", "isDefault", "createdOn", "sendOn",
                   "dateStart", "created_at", "finished_at", "started_at", "scheduled_for", "processedAt", "flags",
-                  "DKIMWarning", "hasDMARCWarning", "float", "string"}
+                  "DKIMWarning", "hasDMARCWarning", "float", "string", "optinTypes"}
 
 
 def zatruj(x, K, system, sciezka, nie_ruszaj, pole=""):
@@ -174,8 +174,11 @@ def _stat_gr(sent):
 
 
 GR_ODPOWIEDZI = [
-    (r"^/campaigns$", "/campaigns", lambda q: [{"campaignId": "L1", "name": "Klienci sklepu"},
-                                                {"campaignId": "L2", "name": "Newsletter"}]),
+    (r"^/campaigns$", "/campaigns", lambda q: [
+        {"campaignId": "L1", "name": "Klienci sklepu",
+         "optinTypes": {"email": "double", "api": "single", "import": "single", "webform": "double"}},
+        {"campaignId": "L2", "name": "Newsletter",
+         "optinTypes": {"email": "double", "api": "single", "import": "single", "webform": "single"}}]),
     (r"^/campaigns/statistics/list-size$", "/campaigns/statistics/list-size",
      lambda q: {"L1": [{"totalSubscribers": 1200, "addedSubscribers": 40, "removedSubscribers": 5, "createdOn": WCZORAJ}]}),
     (r"^/campaigns/statistics/subscriptions$", "/campaigns/statistics/subscriptions",

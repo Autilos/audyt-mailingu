@@ -21,6 +21,7 @@ Obsługuje **GetResponse** i **MailerLite**.
 - **Zdrowie bazy**: przyrost i odpływ kontaktów w okresie audytu, źródła zapisów i powody usunięć (GetResponse); stan grup — aktywni, wypisani, odbicia, spam (MailerLite).
 - **Dostarczalność** (GetResponse): czy domena nadawcy jest potwierdzona i czy są ostrzeżenia DKIM albo DMARC.
 - **Przychód widziany przez GetResponse** i — jeśli podasz dane sklepu — porównanie z nimi.
+- **Twój sklep na tle branży**: newsletterów tygodniowo, maili w serii powitalnej, podwójne potwierdzenie zapisu i odsetek newsletterów z rabatem w temacie — na tle innych polskich sklepów z [porównywarki newsletterów](https://marketingkrokpokroku.pl/porownywarka-newsletterow/) (same liczby zbiorcze, bez nazw sklepów; dane są w repozytorium, więc działa też bez internetu). Gdy w Twojej branży jest mniej niż 5 sklepów, porównanie jest ze wszystkimi sklepami. Czego nie da się policzyć z API, jest oznaczone „brak danych”.
 
 Wynik: raport po polsku — najpierw najważniejsze problemy, potem **rekomendacje w kolejności wykonania** (tylko do tego, co wykryto), potem szczegóły. Raport można zamienić na PDF: `python3 skills/audyt-getresponse/scripts/raport_pdf.py audyt-getresponse.md` (potrzebny Chrome, Chromium albo Edge; bez nich powstaje HTML do wydrukowania).
 
@@ -123,7 +124,7 @@ python skills/audyt-getresponse/scripts/raport_pdf.py audyt-getresponse.md
 
 Skrypt łączy się tylko z oficjalnym API GetResponse albo MailerLite. Raport (`.md` i `.pdf`) czytasz sam. PDF wymaga Chrome, Chromium albo Edge (bez nich powstaje plik HTML do wydrukowania); przeglądarka działa niewidocznie w tle i bez internetu. Najpierw bez klucza: dodaj `--pokaz`.
 
-Przydatne: domyślnie 30 dni, `--dni 90` dla dłuższego okresu; postęp w pliku `<raport>.postep.txt`; `--test-polaczenia` sprawdza klucz jednym zapytaniem; porównanie z danymi sklepu (GetResponse): `--przychod-sklepu 12345 --zamowienia-sklepu 67`. Po audycie usuń klucz w panelu.
+Przydatne: domyślnie 30 dni, `--dni 90` dla dłuższego okresu; postęp w pliku `<raport>.postep.txt`; `--test-polaczenia` sprawdza klucz jednym zapytaniem; porównanie z danymi sklepu (GetResponse): `--przychod-sklepu 12345 --zamowienia-sklepu 67`; branża do porównania z innymi sklepami: `--branza Moda` (nazwy w `scripts/porownanie_branzy.json`). Po audycie usuń klucz w panelu.
 
 Testy: `python3 -m unittest discover -s tests -v`.
 

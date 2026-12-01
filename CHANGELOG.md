@@ -1,5 +1,16 @@
 # Zmiany
 
+## 0.4.0 — 2026-12-01
+
+Nowa sekcja raportu „Twój sklep na tle branży” (GetResponse i MailerLite).
+
+- Cztery liczby konta na tle innych polskich sklepów z porównywarki newsletterów: newsletterów tygodniowo, maili w serii powitalnej, podwójne potwierdzenie zapisu (tak/nie i odsetek sklepów), odsetek newsletterów z rabatem w temacie. Same liczby zbiorcze i liczba sklepów — bez nazw sklepów. Definicje: `docs/CONCEPTS.md`, „Twój sklep na tle branży”.
+- Branża: nowy parametr `--branza` (Claude ustala ją z nazwy sklepu albo domeny i potwierdza z użytkownikiem). Bez branży, z nieznaną albo z mniej niż 5 sklepami w branży — porównanie ze wszystkimi sklepami, napisane wprost w raporcie.
+- Okres danych innych sklepów: ostatnie 10 dni obserwacji (teraz 21–30.11.2026, Black Week — raport to zaznacza); liczą się tylko sklepy zapisane przed pierwszym dniem tego okresu (75 sklepów). Raport podaje okres i zaznacza, że liczby konta są z okresu audytu.
+- Dane innych sklepów są w repozytorium (`scripts/porownanie_branzy.json`, ten sam w obu skillach), więc sekcja działa offline i w trybie pokazowym (sklep z herbatą = branża Spożywcze, za mało sklepów → wszystkie sklepy). Generator: `porownywarka/generuj_branze_audytu.py`; wynik przy mniej niż 5 sklepach w ogóle nie trafia do pliku.
+- GetResponse: lista kontaktów czyta teraz też ustawienie potwierdzenia zapisu (`optinTypes`, przez sito tylko jako kod). MailerLite: podwójnego potwierdzenia API czytane przez audyt nie podaje — „brak danych”. Bez nowych ścieżek API.
+- Testy: `tests/test_v040.py` (definicje metryk, okres i baza, mała branża, „brak danych”, kanarek danych porównawczych: żadna nazwa sklepu, domena, temat ani adres nie trafia do pliku z danymi ani do raportu), atrapa `optinTypes` w teście kanarek.
+
 ## 0.3.10 — 2026-11-26
 
 Porównywarka newsletterów: blok „Podwójne potwierdzenie zapisu” i odświeżanie automatem. Skill audytu bez zmian.
