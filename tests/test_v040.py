@@ -40,13 +40,15 @@ def sklep(nazwa, branza, zapis, status="zapisany"):
 
 class RabatWTemacie(unittest.TestCase):
     def test_tak(self):
-        for t in ("−20% na wszystko", "Rabat dla Ciebie", "Zniżki do końca dnia", "Kupon na 50 zł", "Z kodem LATO taniej",
-                  "Tylko dziś 30 zł mniej", "Do -50 % w Black Week", "RABATY"):
+        for t in ("−20% na wszystko", "Rabat dla Ciebie", "Zniżki do końca dnia", "Kupon na 50 zł", "Z kodem LATO",
+                  "Tylko dziś 30 zł mniej", "Do -50 % w Black Week", "RABATY", "Odbierz 15 PLN na zakup opon",
+                  "Voucher na święta", "Kup 2, zapłać za 1 — 1+1 gratis", "Wszystko taniej", "−40 zł na pierwsze zakupy"):
             self.assertTrue(P.rabat_w_temacie(t), t)
 
     def test_nie(self):
         for t in ("Nowa kolekcja jesienna", "Złota kolekcja biżuterii", "Jak parzyć herbatę", "Kodeks dobrego sklepu",
-                  "Black Friday już jest", "", None):
+                  "Black Friday już jest", "0 zł za wysyłkę", "Apartamenty od 199 zł/doba", "Premium od 799 zł",
+                  "Raty poniżej 100 zł", "Rok 2026 + 1 nowość", "", None):
             self.assertFalse(P.rabat_w_temacie(t), t)
 
     def test_generator_liczy_ta_sama_funkcja(self):
@@ -77,9 +79,9 @@ class Generator(unittest.TestCase):
         for i in range(5):
             wpisy += [(f"S{i}", 11, "potwierdzenie"), (f"S{i}", 11, "powitalny"), (f"S{i}", 13, "przypomnienie-kodu"),
                       (f"S{i}", 15, "promocja"), (f"S{i}", 30, "powitalny")]
-        wpisy += [("S0", 22, "promocja"), ("S0", 23, "black-friday"), ("S1", 24, "promocja")]
+        wpisy += [("S0", 22, "promocja"), ("S0", 23, "black-friday"), ("S1", 24, "promocja"), ("S2", 24, "inne")]
         w = self.policz(sklepy, wpisy)["branze"]["Uroda"]
-        self.assertEqual(w["newslettery_tydzien"]["mediana"], 0.0, "3 z 5 sklepów nic nie wysłały w oknie → mediana 0")
+        self.assertEqual(w["newslettery_tydzien"]["mediana"], 0.0, "3 z 5 sklepów nie wysłały newslettera w oknie (typ „inne” się nie liczy)")
         self.assertEqual(w["seria_powitalna"]["mediana"], 3.0, "powitalne + przypomnienie kodu, bez potwierdzenia")
         self.assertEqual(w["seria_powitalna"]["z_powitaniem"], 5)
 
@@ -100,13 +102,14 @@ class Generator(unittest.TestCase):
     def test_mala_proba_bez_wynikow(self):
         sklepy = [sklep(f"S{i}", "Kawa", "2026-11-11") for i in range(4)] + [sklep(f"M{i}", "Moda", "2026-11-11") for i in range(5)]
         w = self.policz(sklepy, [(s["nazwa"], 25, "promocja") for s in sklepy])
-        kawa = w["branze"]["Kawa"]
-        self.assertEqual(kawa["sklepy"], 4)
-        self.assertIsNone(kawa["newslettery_tydzien"]["mediana"])
-        self.assertIsNone(kawa["seria_powitalna"]["mediana"])
-        self.assertIsNone(kawa["podwojne_potwierdzenie"]["proc"])
-        self.assertIsNone(kawa["podwojne_potwierdzenie"]["tak"])
+        self.assertNotIn("Kawa", w["branze"], "branża z mniej niż 5 sklepami nie trafia do pliku wcale")
         self.assertEqual(w["branze"][P.NAZWA_WSZYSTKIE]["sklepy"], 9)
+        self.assertIsNone(w["branze"]["Moda"]["rabat_w_temacie"]["mediana_proc"], "metryka z < 5 sklepami = bez wyniku")
+
+    def test_nazwa_tylko_dokladnie(self):
+        sklepy = [sklep(f"Moda{i}", "Moda", "2026-11-12") for i in range(5)] + [sklep("Moda0 Outlet", "Uroda", "2026-11-25")]
+        w = self.policz(sklepy, [(f"Moda{i}", 30, "promocja") for i in range(5)] + [("Moda0 Outlet", 30, "promocja")] * 5)
+        self.assertEqual(w["branze"]["Moda"]["newslettery_tydzien"]["mediana"], 0.7, "maile innego sklepu nie dopisane przez podciąg")
 
 
 class KanarekDanychPorownawczych(unittest.TestCase):
@@ -141,6 +144,7 @@ class KanarekDanychPorownawczych(unittest.TestCase):
         for nazwa, b in d["branze"].items():
             self.assertRegex(nazwa, r"^[A-ZĄĆĘŁŃÓŚŹŻ][a-ząćęłńóśźż /]+$")
             self.assertEqual(set(b), klucze)
+            self.assertGreaterEqual(b["sklepy"], P.MIN_PROBA, f"branża {nazwa} z małą liczbą sklepów w publicznym pliku")
             for metryka, x in b.items():
                 if metryka == "sklepy":
                     continue
@@ -171,34 +175,56 @@ DANE = {"okres": {"od": "2026-11-21", "do": "2026-11-30", "dni": 10}, "wygenerow
                             "rabat_w_temacie": {"sklepy": 1, "mediana_proc": None}}}}
 
 
-def konto_gr(optin="double", newslettery=8, okno=28):
+def konto_gr(optin="double", newslettery=8, okno=28, dzis="2026-12-01"):
+    od = (dt.date.fromisoformat(dzis) - dt.timedelta(days=okno)).isoformat()
     return P.konto_getresponse({
-        "okno_dni": okno, "newslettery": [{"temat": "−20% dziś" if i % 2 else "Nowości"} for i in range(newslettery)],
+        "okno_dni": okno, "od": od, "data_audytu": dzis,
+        "newslettery": [{"temat": "−20% dziś" if i % 2 else "Nowości", "wyslany": f"2026-11-{21 + i % 10:02d}"}
+                        for i in range(newslettery)] + [{"temat": "Rabat", "wyslany": "2026-11-05"}],
         "listy": [{"nazwa": "Newsletter", "kontakty": 900, "podwojne": optin}, {"nazwa": "Mała", "kontakty": 3, "podwojne": "single"}],
         "seria_powitalna": [{"maile": [{"wlaczony": True, "wyslane": 100}, {"wlaczony": True, "wyslane": 80},
-                                       {"wlaczony": False, "wyslane": 50}, {"wlaczony": True, "wyslane": 0}]},
+                                       {"wlaczony": False, "wyslane": 50}, {"wlaczony": True, "wyslane": 0},
+                                       {"wlaczony": True, "wyslane": 90, "dzien": 30}]},
                             {"maile": [{"wlaczony": True, "wyslane": 5}]}]})
 
 
 class Konto(unittest.TestCase):
-    def test_getresponse(self):
-        k = konto_gr()
-        self.assertEqual(k["newslettery_tydzien"], 2.0)
-        self.assertEqual(k["seria_powitalna"], 2, "tylko włączone i wysłane, z serii z największą liczbą wysłanych")
+    def test_getresponse_te_same_dni(self):
+        k = P.porownaj(konto_gr(), None, DANE)["konto"]
+        self.assertTrue(k["te_same_dni"])
+        self.assertEqual(k["newslettery"], 8, "newsletter z 05.11 jest poza dniami innych sklepów")
+        self.assertEqual(k["newslettery_tydzien"], 5.6)  # 8 / 10 dni × 7
+        self.assertEqual(k["seria_powitalna"], 2, "włączone, wysłane, do 14. dnia, z serii z największą liczbą wysłanych")
         self.assertIs(k["podwojne_potwierdzenie"], True)
         self.assertEqual(k["rabat_w_temacie_proc"], 50)
         self.assertIs(konto_gr("single")["podwojne_potwierdzenie"], False)
+        self.assertNotIn("temat", json.dumps(k), "z tematów zostaje tylko tak/nie")
+
+    def test_inne_dni_bez_porownania_slowami(self):
+        P2 = P.porownaj(konto_gr(dzis="2027-03-01"), None, DANE)
+        self.assertFalse(P2["konto"]["te_same_dni"])
+        t = "\n".join(P.sekcja(P2))
+        self.assertIn("nie z tych samych dni", t)
+        self.assertNotIn("Wysyłasz newslettery", t)
+        self.assertNotIn("Rabat w temacie dajesz", t)
+
+    def test_mailerlite_kampanie_bez_daty_brak_danych(self):
+        k = P.konto_mailerlite({"okno_dni": 30, "od": "2026-11-01", "data_audytu": "2026-12-01", "kampanie_bez_daty": 2,
+                                "kampanie": [{"temat": "Rabat", "wyslany": "2026-11-25"}] * 5, "seria_powitalna": []})
+        t = "\n".join(P.sekcja(P.porownaj(k, None, DANE)))
+        self.assertIn("| Newsletterów tygodniowo | brak danych (2 wysłanych kampanii nie ma daty w API)", t)
 
     def test_brak_danych_nie_zgadujemy(self):
-        k = konto_gr(optin=None, newslettery=2)
-        self.assertIsNone(k["podwojne_potwierdzenie"])
-        self.assertIsNone(k["rabat_w_temacie_proc"])
-        tekst = "\n".join(P.sekcja(P.porownaj(k, None, DANE)))
+        P2 = P.porownaj(konto_gr(optin=None, newslettery=2), None, DANE)
+        self.assertIsNone(P2["konto"]["podwojne_potwierdzenie"])
+        self.assertIsNone(P2["konto"]["rabat_w_temacie_proc"])
+        tekst = "\n".join(P.sekcja(P2))
         self.assertIn("brak danych (API nie podało ustawienia", tekst)
-        self.assertIn("brak danych (za mało newsletterów", tekst)
+        self.assertIn("brak danych (w tych dniach 2 newslettery, a do odsetka potrzeba co najmniej 3)", tekst)
 
     def test_mailerlite_podwojne_zawsze_brak_danych(self):
-        k = P.konto_mailerlite({"okno_dni": 30, "kampanie": [{"temat": "Rabat"}] * 3, "seria_powitalna": []})
+        k = P.konto_mailerlite({"okno_dni": 30, "od": "2026-11-01", "data_audytu": "2026-12-01",
+                                "kampanie": [{"temat": "Rabat", "wyslany": "2026-11-25"}] * 3, "seria_powitalna": []})
         self.assertIsNone(k["podwojne_potwierdzenie"])
         self.assertIsNone(k["seria_powitalna"])
         tekst = "\n".join(P.sekcja(P.porownaj(k, "Moda", DANE)))
@@ -213,9 +239,9 @@ class Sekcja(unittest.TestCase):
     def test_branza_i_wylacznie_jej_liczby(self):
         t = self.tekst("moda")
         self.assertIn("Branża Twojego sklepu: **Moda**.", t)
-        self.assertIn("| Newsletterów tygodniowo | 2 | typowy sklep: 4 | 8 sklepów (branża Moda) |", t)
+        self.assertIn("| Newsletterów tygodniowo | 5,6 | typowy sklep: 4 | 8 sklepów (branża Moda) |", t)
         self.assertIn("ma je 25% sklepów (2 z 8)", t)
-        self.assertIn("30 sklepów (wszystkie sklepy; w branży Moda tylko 3)", t, "rabat: za mała próba w branży")
+        self.assertIn("30 sklepów (wszystkie sklepy; w branży Moda za mało sklepów)", t, "rabat: za mało sklepów w branży, bez liczby")
         self.assertIn("Przy części liczb w tej branży mam za mało sklepów", t)
         self.assertIn("Masz podwójne potwierdzenie zapisu, a większość sklepów go nie ma.", t)
 
@@ -223,16 +249,18 @@ class Sekcja(unittest.TestCase):
         t = self.tekst("Kawa")
         self.assertIn("W tej branży mam za mało sklepów (potrzeba co najmniej 5), więc porównuję ze wszystkimi sklepami.", t)
         self.assertNotIn("branża Kawa", t)
+        self.assertNotIn("tylko 2", t)
 
     def test_nieznana_albo_brak_branzy(self):
-        self.assertIn("Nie mam w danych branży „Akwarystyka”, więc porównuję ze wszystkimi sklepami.", self.tekst("Akwarystyka"))
+        self.assertIn("Z branży „Akwarystyka” nie mam w danych co najmniej 5 sklepów, więc porównuję ze wszystkimi sklepami.",
+                      self.tekst("Akwarystyka"))
         self.assertIn("Nie wiem, z jakiej branży jest Twój sklep, więc porównuję ze wszystkimi sklepami.", self.tekst(None))
 
     def test_okres_danych_i_black_week(self):
         t = self.tekst(None)
         self.assertIn("Dane innych sklepów: 21.11.2026–30.11.2026 (10 dni).", t)
         self.assertIn("przed 21.11.2026", t)
-        self.assertIn("ostatnie 28 dni", t)
+        self.assertIn("Twoje newslettery i rabaty w tematach liczę z tych samych dni.", t)
         self.assertIn("Black Week", t)
         d = dict(DANE, okres={"od": "2027-02-01", "do": "2027-02-10", "dni": 10})
         self.assertNotIn("Black Week", "\n".join(P.sekcja(P.porownaj(konto_gr(), None, d))))
@@ -261,9 +289,10 @@ class TrybPokazowy(unittest.TestCase):
         for skrypt in (os.path.join(GR, "audyt_getresponse.py"), os.path.join(ML, "audyt_mailerlite.py")):
             md, js = self.uruchom(skrypt)
             self.assertIn("## Twój sklep na tle branży", md)
-            self.assertIn("Branża Twojego sklepu: **Spożywcze**.", md)
+            self.assertIn("Z branży „Spożywcze” nie mam w danych co najmniej 5 sklepów", md)
             self.assertIn("Dane innych sklepów:", md)
-            self.assertEqual(js["na_tle_branzy"]["branza"], "Spożywcze")
+            self.assertEqual(js["na_tle_branzy"]["branza_podana"], "Spożywcze")
+            self.assertNotIn("temat", json.dumps(js["na_tle_branzy"]))
         self.assertIn("| Podwójne potwierdzenie zapisu | nie — zapis przez formularze", self.uruchom(os.path.join(GR, "audyt_getresponse.py"))[0])
 
     def test_branza_z_parametru(self):

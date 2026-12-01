@@ -16,7 +16,7 @@
    "sklepy": 75,
    "newslettery_tydzien": {
     "sklepy": 75,
-    "mediana": 2.8
+    "mediana": 2.1
    },
    "seria_powitalna": {
     "sklepy": 75,
@@ -31,48 +31,6 @@
    "rabat_w_temacie": {
     "sklepy": 48,
     "mediana_proc": 50
-   }
-  },
-  "Apteka i drogeria": {
-   "sklepy": 1,
-   "newslettery_tydzien": {
-    "sklepy": 1,
-    "mediana": null
-   },
-   "seria_powitalna": {
-    "sklepy": 1,
-    "mediana": null,
-    "z_powitaniem": null
-   },
-   "podwojne_potwierdzenie": {
-    "sklepy": 1,
-    "tak": null,
-    "proc": null
-   },
-   "rabat_w_temacie": {
-    "sklepy": 0,
-    "mediana_proc": null
-   }
-  },
-  "Biżuteria": {
-   "sklepy": 3,
-   "newslettery_tydzien": {
-    "sklepy": 3,
-    "mediana": null
-   },
-   "seria_powitalna": {
-    "sklepy": 3,
-    "mediana": null,
-    "z_powitaniem": null
-   },
-   "podwojne_potwierdzenie": {
-    "sklepy": 3,
-    "tak": null,
-    "proc": null
-   },
-   "rabat_w_temacie": {
-    "sklepy": 3,
-    "mediana_proc": null
    }
   },
   "Dom": {
@@ -93,90 +51,6 @@
    },
    "rabat_w_temacie": {
     "sklepy": 4,
-    "mediana_proc": null
-   }
-  },
-  "Dzieci": {
-   "sklepy": 2,
-   "newslettery_tydzien": {
-    "sklepy": 2,
-    "mediana": null
-   },
-   "seria_powitalna": {
-    "sklepy": 2,
-    "mediana": null,
-    "z_powitaniem": null
-   },
-   "podwojne_potwierdzenie": {
-    "sklepy": 2,
-    "tak": null,
-    "proc": null
-   },
-   "rabat_w_temacie": {
-    "sklepy": 0,
-    "mediana_proc": null
-   }
-  },
-  "Elektronika": {
-   "sklepy": 4,
-   "newslettery_tydzien": {
-    "sklepy": 4,
-    "mediana": null
-   },
-   "seria_powitalna": {
-    "sklepy": 4,
-    "mediana": null,
-    "z_powitaniem": null
-   },
-   "podwojne_potwierdzenie": {
-    "sklepy": 4,
-    "tak": null,
-    "proc": null
-   },
-   "rabat_w_temacie": {
-    "sklepy": 4,
-    "mediana_proc": null
-   }
-  },
-  "Kawa": {
-   "sklepy": 2,
-   "newslettery_tydzien": {
-    "sklepy": 2,
-    "mediana": null
-   },
-   "seria_powitalna": {
-    "sklepy": 2,
-    "mediana": null,
-    "z_powitaniem": null
-   },
-   "podwojne_potwierdzenie": {
-    "sklepy": 2,
-    "tak": null,
-    "proc": null
-   },
-   "rabat_w_temacie": {
-    "sklepy": 2,
-    "mediana_proc": null
-   }
-  },
-  "Książki": {
-   "sklepy": 3,
-   "newslettery_tydzien": {
-    "sklepy": 3,
-    "mediana": null
-   },
-   "seria_powitalna": {
-    "sklepy": 3,
-    "mediana": null,
-    "z_powitaniem": null
-   },
-   "podwojne_potwierdzenie": {
-    "sklepy": 3,
-    "tak": null,
-    "proc": null
-   },
-   "rabat_w_temacie": {
-    "sklepy": 2,
     "mediana_proc": null
    }
   },
@@ -243,27 +117,6 @@
     "mediana_proc": null
    }
   },
-  "Spożywcze": {
-   "sklepy": 1,
-   "newslettery_tydzien": {
-    "sklepy": 1,
-    "mediana": null
-   },
-   "seria_powitalna": {
-    "sklepy": 1,
-    "mediana": null,
-    "z_powitaniem": null
-   },
-   "podwojne_potwierdzenie": {
-    "sklepy": 1,
-    "tak": null,
-    "proc": null
-   },
-   "rabat_w_temacie": {
-    "sklepy": 1,
-    "mediana_proc": null
-   }
-  },
   "Uroda": {
    "sklepy": 17,
    "newslettery_tydzien": {
@@ -282,28 +135,7 @@
    },
    "rabat_w_temacie": {
     "sklepy": 9,
-    "mediana_proc": 71
-   }
-  },
-  "Zoo": {
-   "sklepy": 3,
-   "newslettery_tydzien": {
-    "sklepy": 3,
-    "mediana": null
-   },
-   "seria_powitalna": {
-    "sklepy": 3,
-    "mediana": null,
-    "z_powitaniem": null
-   },
-   "podwojne_potwierdzenie": {
-    "sklepy": 3,
-    "tak": null,
-    "proc": null
-   },
-   "rabat_w_temacie": {
-    "sklepy": 2,
-    "mediana_proc": null
+    "mediana_proc": 67
    }
   }
  }

@@ -4,7 +4,8 @@
 Zapisuje jeden mały plik JSON (te same bajty w obu skillach), który skill audytu czyta offline, także w trybie
 pokazowym. W pliku są WYŁĄCZNIE agregaty na branżę: mediana albo odsetek i liczba sklepów w próbie.
 Bez nazw sklepów, domen, tematów, treści, adresów i nazwy skrzynki testowej. Liczba poniżej MIN_PROBA sklepów
-nie trafia do pliku (zostaje tylko liczba sklepów) — przy małej próbie mediana to wynik pojedynczego sklepu.
+nie trafia do pliku, a branża z mniej niż MIN_PROBA sklepami — wcale (plik jest w publicznym repo). Odświeżaj plik
+przy wydaniu wersji skilla, nie codziennie: kolejne wersje różniące się jednym sklepem łatwiej porównać.
 
 Okno i baza (lekcja z porównania „6,5× vs 1,9×”: sklepy zapisane w trakcie okna zawyżały i zaniżały liczby):
   okno = ostatnie --okno dni danych (domyślnie 10), baza = sklepy ZAPISANE PRZED pierwszym dniem okna,
@@ -12,7 +13,7 @@ Okno i baza (lekcja z porównania „6,5× vs 1,9×”: sklepy zapisane w trakci
   zdążyła przyjść, zanim okno się zaczęło.
 
 Metryki (definicje w docs/CONCEPTS.md, „Twój sklep na tle branży”):
-  newslettery_tydzien  — zwykłe newslettery sklepu w oknie / dni okna × 7; mediana sklepów z bazy (0 też się liczy)
+  newslettery_tydzien  — newslettery sklepu w oknie (bez maili startowych i typu „inne”) / dni okna × 7; mediana sklepów z bazy (0 też się liczy)
   seria_powitalna      — maile powitalne i przypomnienia kodu powitalnego od sklepu (bez prośby o potwierdzenie);
                           mediana sklepów z bazy (sklep bez powitania = 0)
   podwojne_potwierdzenie — odsetek sklepów z bazy z podwójnym potwierdzeniem (monitor.podwojne_potwierdzenie)
@@ -41,6 +42,9 @@ from porownanie_branzy import rabat_w_temacie, MIN_PROBA, MIN_NEWSLETTEROW_RABAT
 WERSJA = 1
 OKNO_DNI = 10
 TYPY_POWITALNE = {"powitalny", "przypomnienie-kodu"}
+# Do newsletterów nie liczymy maili startowych ani typu „inne” (automaty: wypis, po wizycie, transakcyjne) —
+# konto audytowane liczy tylko kampanie, więc tu też tylko newslettery. To węższa definicja niż na stronie porównywarki.
+POMIJANE = set(G.TYPY_STARTOWE) | {"inne"}
 CELE = [os.path.join(KORZEN, "skills", s, "scripts", "porownanie_branzy.json") for s in ("audyt-getresponse", "audyt-mailerlite")]
 
 
@@ -56,10 +60,7 @@ def policz_branze(maile, klas, sklepy, potwierdzenia, okno_dni=OKNO_DNI, teraz=N
     po_nazwie = {G.norm(s["nazwa"]): s for s in sklepy}
 
     def z_listy(n):
-        k = G.norm(n)
-        if k in po_nazwie:
-            return po_nazwie[k]
-        return next((s for kk, s in po_nazwie.items() if kk and (kk in k or k in kk)), None)
+        return po_nazwie.get(G.norm(n))  # tylko dokładne dopasowanie — podciąg mógłby przypisać maile innemu sklepowi
 
     daty = {id(m): G.data_maila(m["data"]) for m in maile}
     do = max(daty.values()).date()
@@ -75,7 +76,7 @@ def policz_branze(maile, klas, sklepy, potwierdzenia, okno_dni=OKNO_DNI, teraz=N
         if not s or s.get("status") != "zapisany" or not z or z >= od:
             continue
         typ = lambda m: (klas.get(m["klucz"]) or {}).get("typ")  # noqa: E731
-        w_oknie = [m for m in ms if od <= daty[id(m)].date() <= do and klas.get(m["klucz"]) and typ(m) not in G.TYPY_STARTOWE]
+        w_oknie = [m for m in ms if od <= daty[id(m)].date() <= do and klas.get(m["klucz"]) and typ(m) not in POMIJANE]
         wiersze.append({
             "branza": G.branza_wspolna(s.get("branza")),
             "tydzien": len(w_oknie) / okno_dni * 7,
@@ -105,7 +106,8 @@ def policz_branze(maile, klas, sklepy, potwierdzenia, okno_dni=OKNO_DNI, teraz=N
         po_branzy[w["branza"]].append(w)
     branze = {NAZWA_WSZYSTKIE: grupa(wiersze)}
     for b in sorted(po_branzy):
-        if b != "Inne":
+        # Branża z mniej niż MIN_PROBA sklepami nie trafia do pliku wcale (ani nazwa, ani liczba) — plik jest publiczny.
+        if b != "Inne" and len(po_branzy[b]) >= MIN_PROBA:
             branze[b] = grupa(po_branzy[b])
     return {
         "wersja": WERSJA,
