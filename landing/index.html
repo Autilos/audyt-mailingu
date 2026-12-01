@@ -147,6 +147,43 @@ input,select,textarea{width:100%;background:var(--kod);color:var(--tekst);border
 textarea{min-height:110px}
 input:focus,select:focus,textarea:focus{outline:2px solid var(--zloto);outline-offset:1px}
 
+/* kalkulator */
+.kalk{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:22px;margin-top:26px}
+.kalk-pola{background:var(--karta);border:1px solid var(--linia);border-top:3px solid var(--czerwien);border-radius:6px;padding:22px;display:grid;gap:18px}
+.kalk-pola .pomoc{display:block;margin-top:6px;color:var(--szary);font-size:.86rem;line-height:1.45}
+.kalk-pola input[type=range]{padding:0;border:0;background:transparent;accent-color:var(--zloto);height:28px}
+.kalk-cel{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.kalk-cel output{font-family:var(--mono);font-size:1.3rem;color:var(--zloto2)}
+.punkty{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.punkty button{font:inherit;font-size:.84rem;background:var(--kod);color:var(--tekst);border:1px solid var(--linia);border-left:3px solid var(--zloto);border-radius:4px;padding:7px 10px;cursor:pointer;text-align:left}
+.punkty button:hover,.punkty button.wyb{border-color:var(--zloto);background:var(--karta2)}
+.punkty sup,.zrodla-lista sup{color:var(--zloto)}
+.kalk-wynik{background:#f7f2e7;color:#24140f;border-radius:6px;padding:24px;display:flex;flex-direction:column;gap:10px;box-shadow:0 14px 40px rgba(0,0,0,.35)}
+.kalk-wynik .etk{font-family:var(--mono);font-size:.72rem;letter-spacing:.16em;text-transform:uppercase;color:#4a0a12}
+.kalk-wynik .kwota{font-size:clamp(2rem,5.5vw,2.7rem);font-weight:800;color:#1c0003;line-height:1.1}
+.kalk-wynik p{margin:0;font-size:.93rem;color:#3d2a20}
+.kalk-wynik .btn{align-self:flex-start;margin-top:6px}
+.kalk-wynik .btn.pelny{background:var(--czerwien);border-color:var(--czerwien);color:#fff}
+.zrodla-lista{margin:18px 0 0;padding-left:20px;color:var(--szary);font-size:.86rem}
+.zrodla-lista li{margin-bottom:6px}
+
+/* zamówienie audytu */
+.zamow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:26px;margin-top:22px;align-items:start}
+.zamow ul{margin:10px 0 0;padding-left:20px}
+.zamow li{margin-bottom:6px}
+.zamow form{margin-top:0;max-width:none;background:var(--karta);border:1px solid var(--linia);border-top:3px solid var(--zloto);border-radius:6px;padding:22px}
+.zamow .dwa{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.zamow .zgoda{display:flex;gap:10px;align-items:flex-start;font-family:var(--sans);font-size:.88rem;letter-spacing:0;text-transform:none;color:var(--szary)}
+.zamow .zgoda input{width:auto;margin-top:4px}
+.pulapka{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.zamow-status{margin:0;font-size:.93rem;min-height:1.2em}
+.zamow-status.ok{color:#9be3b3}
+.zamow-status.blad{color:var(--czerwien-tekst)}
+.drobne{margin:0;color:var(--szary);font-size:.8rem}
+
+/* liczby z wdrożeń */
+.liczba{font-family:var(--mono);font-size:1.9rem;font-weight:700;color:var(--zloto2);line-height:1.1;margin-bottom:8px}
+
 footer{padding:40px 0 60px;color:var(--szary);font-size:.88rem}
 footer .w{display:grid;gap:12px}
 footer .tm{font-size:.78rem;color:#ad9c80}
@@ -162,6 +199,7 @@ footer .tm{font-size:.78rem;color:#ad9c80}
   .mapa-nr{grid-row:span 3}
   .mapa .etk{display:block;font-family:var(--mono);font-size:.68rem;letter-spacing:.14em;text-transform:uppercase;color:var(--zloto);margin-bottom:2px}
   .kicker::before{display:none}
+  .kalk,.zamow,.zamow .dwa{grid-template-columns:minmax(0,1fr)}
   .status{grid-template-columns:repeat(2,1fr)}
   .siatka,.siatka.dwa,.programy{grid-template-columns:1fr}
   .etap{grid-template-columns:minmax(0,1fr);gap:6px}
@@ -182,9 +220,10 @@ footer .tm{font-size:.78rem;color:#ad9c80}
   <div class="w">
     <a class="znak" href="#">audyt<b>-</b>mailingu</a>
     <nav>
-      <a href="#jak-dziala">Jak działa</a>
+      <a href="#kalkulator">Kalkulator</a>
+      <a href="#zamow">Zamów audyt</a>
       <a href="#co-wykrywa">Co wykrywa</a>
-      <a href="#instalacja">Instalacja</a>
+      <a href="#instalacja">Zrób sam</a>
       <a href="#raport">Przykład raportu</a>
       <a href="#bezpieczenstwo">Bezpieczeństwo</a>
       <a href="#faq">Pytania</a>
@@ -201,16 +240,113 @@ footer .tm{font-size:.78rem;color:#ad9c80}
     <p class="lead">Skill robi audyt e-mail marketingu sklepu: czyta Twoje konto przez oficjalne API i mówi wprost, co nie działa: automaty, przez które nikt nie przechodzi, maile bez linku do wypisu, sklep, który nie przesyła zamówień do GetResponse, i maile, które nie liczą sprzedaży. Wynik dostajesz jako raport po polsku: najpierw najważniejsze problemy, potem rekomendacje w kolejności wykonania. Dostajesz dwa pliki: PDF z klikalnymi linkami (potrzebna przeglądarka Chrome, Chromium albo Edge) i Markdown z sekcją „Dla asystenta AI”, który możesz dać swojemu asystentowi AI albo agentowi.</p>
     <div class="odznaka"><b>Nie pobiera danych osobowych kontaktów ani kupujących</b>: tylko statystyki, ustawienia i treść maili. W MailerLite nie pobiera nawet pojedynczych zamówień, bo API zwraca je razem z danymi kupującego — liczbę zamówień i przychód bierze z raportu zbiorczego sklepu.</div>
     <div class="przyciski">
-      <a class="btn pelny" href="#instalacja">Jak zainstalować</a>
-      <a class="btn pusty" href="https://github.com/Autilos/audyt-mailingu">Kod na GitHubie</a>
-      <a class="btn pusty" href="https://github.com/Autilos/audyt-mailingu/stargazers" title="Zostaw gwiazdkę na GitHubie">★ Gwiazdka na GitHubie</a>
+      <a class="btn pelny" href="#zamow">Zamów audyt</a>
+      <a class="btn pusty" href="#instalacja" data-zrob-sam="hero">Zrób sam w Claude Code</a>
+      <a class="btn pusty" href="przykladowy-raport-audyt-mailingu.pdf" download data-pdf="hero">Pobierz przykładowy raport (PDF)</a>
     </div>
-    <p class="lead" style="margin-top:14px;font-size:1rem"><b>Wypróbuj bez klucza:</b> napisz w Claude Code „zrób pokazowy audyt” — dostaniesz raport na zmyślonych danych sklepu z herbatą, bez podawania klucza i bez połączenia z kontem.</p>
+    <p class="lead" style="margin-top:14px;font-size:1rem"><b>Bez instalacji:</b> <a href="#kalkulator">policz w kalkulatorze</a>, ile sprzedaży mogą dawać Twoje maile, albo <a href="przykladowy-raport-audyt-mailingu.pdf" download data-pdf="hero-tekst">pobierz przykładowy raport</a> (sklep z herbatą, dane zmyślone). Masz Claude Code? Napisz „zrób pokazowy audyt” — dostaniesz ten sam raport bez podawania klucza.</p>
     <div class="status">
       <div><span>Dostęp do konta</span><b>tylko odczyt (GET)</b></div>
       <div><span>Dane osobowe</span><b>nie pobiera</b></div>
       <div><span>Raport</span><b>.md albo PDF na Twoim dysku</b></div>
       <div><span>Licencja</span><b>MIT</b></div>
+    </div>
+  </div>
+</section>
+
+<section id="kalkulator">
+  <div class="w">
+    <div class="kicker">Kalkulator · bez instalacji</div>
+    <h2>Ile sprzedaży zostawiasz na stole?</h2>
+    <p class="lead">Wpisz przychód sklepu i to, ile z niego dają dziś maile. Kalkulator pokaże różnicę do wybranego celu w złotówkach miesięcznie. Liczy w Twojej przeglądarce, niczego nie wysyła ani nie zapisuje.</p>
+    <div class="kalk">
+      <form class="kalk-pola" id="kalk" onsubmit="return false">
+        <div>
+          <label for="kalk-przychod">Przychód sklepu miesięcznie (zł)</label>
+          <input id="kalk-przychod" type="number" inputmode="numeric" min="0" step="1000" value="50000">
+        </div>
+        <div>
+          <label for="kalk-obecny">Ile z tego dają dziś maile (%)</label>
+          <input id="kalk-obecny" type="number" inputmode="decimal" min="0" max="100" step="0.5" value="8">
+          <span class="pomoc">Sprzedaż przypisana do maili w GetResponse albo MailerLite za miesiąc, podzielona przez przychód sklepu z tego samego miesiąca. Nie znasz tej liczby? Wpisz szacunek — audyt pokaże, czy system mailowy w ogóle liczy sprzedaż.</span>
+        </div>
+        <div>
+          <div class="kalk-cel"><label for="kalk-cel">Twój cel: udział maili w przychodzie</label><output id="kalk-cel-wart" for="kalk-cel">12%</output></div>
+          <input id="kalk-cel" type="range" min="5" max="40" step="1" value="12">
+          <span class="pomoc">Cel ustawiasz sam. Poniżej punkty orientacyjne z jawnych źródeł — to nie norma, którą każdy sklep powinien osiągnąć.</span>
+          <div class="punkty">
+            <button type="button" data-cel="12">12% — poziom, na którym według wpisu na blogu Klaviyo zatrzymuje się wiele sklepów bez podstawowych automatów<sup>1</sup></button>
+            <button type="button" data-cel="27">27% — średnia w sklepach z badania Klaviyo, IV kwartał 2016 (okres świąteczny)<sup>2</sup></button>
+            <button type="button" data-cel="30">30% — cel opisany we wpisie na blogu Klaviyo: połowa z automatów, połowa z newsletterów<sup>1</sup></button>
+          </div>
+        </div>
+      </form>
+      <div class="kalk-wynik" aria-live="polite">
+        <div class="etk">Różnica do Twojego celu</div>
+        <div class="kwota" id="kalk-kwota">2 000 zł / mies.</div>
+        <p id="kalk-opis">Przy 50 000 zł przychodu maile dają dziś około 4 000 zł. Przy celu 12% byłoby to 6 000 zł, czyli 24 000 zł w skali roku.</p>
+        <p class="szary" style="color:#6b5d47;font-size:.85rem">To prosty rachunek: przychód × różnica udziałów. Nie jest prognozą ani obietnicą — część tej sprzedaży i tak by się wydarzyła, a każdy system mailowy przypisuje sprzedaż do maili po swojemu. Pokazuje skalę, o jaką warto sprawdzić maile.</p>
+        <a class="btn pelny" href="#zamow">Sprawdź, co blokuje maile — zamów audyt</a>
+      </div>
+    </div>
+    <ol class="zrodla-lista">
+      <li id="zrodlo-1">Stephanie Darrah, „Why most D2C brands get “stuck” at ~12% email revenue, and the system that scales them toward 30%”, blog Klaviyo, 9 grudnia 2025: <a href="https://www.klaviyo.com/blog/how-to-improve-your-email-revenue">klaviyo.com/blog/how-to-improve-your-email-revenue</a>. To opinia praktyka, nie badanie rynku.</li>
+      <li id="zrodlo-2">„Ecommerce Email Marketing Benchmark Report”, Klaviyo: sprzedaż przypisana do maili to średnio 27% przychodu badanych sklepów w IV kwartale 2016, a w sklepach z rocznym przychodem od 10 mln USD prawie jedna trzecia: <a href="https://www.klaviyo.com/marketing-resources/ecommerce-benchmarks">klaviyo.com/marketing-resources/ecommerce-benchmarks</a>. Dane z 2016 roku i z okresu świątecznego, głównie sklepy z USA.</li>
+      <li id="zrodlo-3">Dla porównania, jak dużo robią automaty: według zestawienia Klaviyo za 2026 rok automaty dają prawie 41% sprzedaży z maili, choć to tylko 5,3% wysłanych maili: <a href="https://www.klaviyo.com/products/email-marketing/benchmarks">klaviyo.com/products/email-marketing/benchmarks</a>.</li>
+    </ol>
+  </div>
+</section>
+
+<section id="zamow">
+  <div class="w">
+    <div class="kicker">Zamów audyt · 10 audytów za opinię</div>
+    <h2>Nie chcesz niczego instalować? Zrobię audyt za Ciebie</h2>
+    <div class="zamow">
+      <div>
+        <p class="lead">Dla 10 sklepów robię ten audyt sam, za darmo. W zamian proszę o opinię i zgodę na pokazanie wyniku bez nazwy sklepu.</p>
+        <ul>
+          <li>Wypełniasz formularz. Odpisuję osobiście i ustalamy, jak bezpiecznie dać mi dostęp do odczytu konta.</li>
+          <li>Robię audyt tym samym narzędziem, które jest na tej stronie: tylko odczyt, bez danych Twoich klientów.</li>
+          <li>Dostajesz raport PDF po polsku i omawiam z Tobą, co poprawić najpierw.</li>
+        </ul>
+        <div class="uwaga stop" style="margin-top:18px"><b>Nie wpisuj klucza API w formularz.</b> Dostęp ustalimy osobno.</div>
+        <p class="szary" style="font-size:.93rem">Wolisz zrobić to sam? <a href="#instalacja" data-zrob-sam="zamow">Instrukcja dla Claude Code jest niżej</a>.</p>
+      </div>
+      <form id="zamow-form" data-klucz="6LeTsCsuAAAAAP01TomkQMafoACIOMKFphM--5h-" novalidate>
+        <input type="hidden" name="zrodlo" value="audyt-10-za-opinie">
+        <input type="hidden" name="potrzeba" value="audyt-mailingu">
+        <div class="pulapka" aria-hidden="true"><label>Strona firmy <input type="text" name="firma_www" tabindex="-1" autocomplete="off"></label></div>
+        <div class="dwa">
+          <div><label for="z-imie">Imię</label><input id="z-imie" name="imie" autocomplete="name" required maxlength="80"></div>
+          <div><label for="z-email">E-mail</label><input id="z-email" name="email" type="email" autocomplete="email" required maxlength="120"></div>
+        </div>
+        <div class="dwa">
+          <div><label for="z-strona">Adres sklepu</label><input id="z-strona" name="strona" inputmode="url" maxlength="200" placeholder="np. twojsklep.pl"></div>
+          <div><label for="z-system">System mailowy</label>
+            <select id="z-system" name="system"><option>GetResponse</option><option>MailerLite</option><option>Inny</option></select></div>
+        </div>
+        <div><label for="z-tresc">Wiadomość (opcjonalnie)</label><textarea id="z-tresc" name="tresc" maxlength="4500" placeholder="Np. co Cię niepokoi w mailach albo ile mniej więcej wysyłasz miesięcznie."></textarea></div>
+        <label class="zgoda"><input type="checkbox" name="zgoda" value="1" required><span>Zgadzam się na kontakt w sprawie tego zgłoszenia na podany adres e-mail.</span></label>
+        <div><button class="btn pelny" type="submit">Zgłoś sklep do audytu</button></div>
+        <p class="zamow-status" role="status" aria-live="polite"></p>
+        <p class="drobne">Zgłoszenie trafia tylko do mnie (Wojciech Nowak). Dane przetwarzam zgodnie z <a href="https://marketingkrokpokroku.pl/polityka-prywatnosci/">polityką prywatności</a>. Formularz chroni reCAPTCHA Google (<a href="https://policies.google.com/privacy">prywatność</a>, <a href="https://policies.google.com/terms">warunki</a>).</p>
+      </form>
+    </div>
+  </div>
+</section>
+
+<section id="z-wdrozen">
+  <div class="w">
+    <div class="kicker">Z prawdziwych kont</div>
+    <h2>Co znajduję w kontach sklepów</h2>
+    <p class="lead">Liczby z audytów i wdrożeń, które robiłem. Bez nazw sklepów.</p>
+    <div class="siatka">
+      <div class="karta"><div class="liczba">137</div><h3>porzuconych koszyków w 90 dni</h3><p>Sklep przesyłał koszyki do systemu mailowego, ale wśród 57 automatów nie było ani jednego, który by o nich przypominał.</p></div>
+      <div class="karta"><div class="liczba">17</div><h3>włączonych automatów bez ani jednej osoby</h3><p>W tym samym koncie: automaty „włączone”, przez które przez cały czas działania nikt nie przeszedł.</p></div>
+      <div class="karta"><div class="liczba">4,4%</div><h3>sprzedaży z maili dawały automaty</h3><p>Resztę dawały newslettery pisane ręcznie. Automaty, które mogłyby sprzedawać same, prawie nie pracowały.</p></div>
+      <div class="karta"><div class="liczba">58 dni</div><h3>porzucone koszyki bez maila</h3><p>Wysyłka przypomnień o koszyku psuła się przy każdym uruchomieniu (200 z 200 sprawdzonych prób) i przez 58 dni nikt tego nie zauważył.</p></div>
+      <div class="karta"><div class="liczba">0 / 0 / 0</div><h3>produktów, zamówień i koszyków</h3><p>Sklep był założony w systemie mailowym, ale nie trafił do niego żaden produkt, zamówienie ani koszyk. Automaty koszyka i po zakupie nie miały na czym działać.</p></div>
+      <div class="karta"><div class="liczba">wyłączony</div><h3>automat porzuconego koszyka</h3><p>Ktoś go wyłączył, bo przypomnienie o koszyku dostawali też klienci, którzy już kupili. Przyczyną była niepełna wymiana danych ze sklepem, a nie sam automat.</p></div>
     </div>
   </div>
 </section>
@@ -358,8 +494,10 @@ footer .tm{font-size:.78rem;color:#ad9c80}
 
 <section id="instalacja">
   <div class="w">
-    <div class="kicker">Instalacja krok po kroku</div>
+    <div class="kicker">Zrób sam w Claude Code · instalacja krok po kroku</div>
     <h2>Od zera do raportu</h2>
+    <p class="lead">Darmowo i na Twoim komputerze: skill do Claude Code czyta konto przez oficjalne API i zapisuje raport na Twoim dysku. Potrzebujesz Claude Code, Pythona i klucza API — wszystko opisane poniżej.</p>
+    <p style="margin:0 0 10px"><a class="btn pusty" href="https://github.com/Autilos/audyt-mailingu">Kod na GitHubie</a> <a class="btn pusty" href="https://github.com/Autilos/audyt-mailingu/stargazers" title="Zostaw gwiazdkę na GitHubie">★ Gwiazdka na GitHubie</a></p>
 
     <div class="etap">
       <div class="duzy">1</div>
@@ -441,7 +579,8 @@ python3 skills/audyt-getresponse/scripts/audyt_getresponse.py --dni 90 --raport 
   <div class="w">
     <div class="kicker">Przykład raportu</div>
     <h2>Tak wygląda początek raportu</h2>
-    <p class="lead">Fragment raportu GetResponse w układzie, który generuje skrypt. Sklep, nazwy i liczby są zmyślone.</p>
+    <p class="lead">Fragment raportu GetResponse w układzie, który generuje skrypt. Sklep, nazwy i liczby są zmyślone. Cały raport pokazowy (6 stron, sklep z herbatą) pobierzesz jako PDF.</p>
+    <p style="margin:0"><a class="btn pelny" href="przykladowy-raport-audyt-mailingu.pdf" download data-pdf="przyklad">Pobierz przykładowy raport (PDF)</a></p>
     <div class="raport">
       <h4>Audyt e-mail marketingu — GetResponse (2026-11-21)</h4>
       <div class="meta">Okres audytu newsletterów i zamówień: ostatnie 90 dni (od 2026-08-23). Tylko odczyt, dane zbiorcze, bez danych osobowych.</div>
@@ -554,6 +693,84 @@ python3 skills/audyt-getresponse/scripts/audyt_getresponse.py --dni 90 --raport 
 </footer>
 
 <script>
+// Zdarzenia GA4: gtag jest na stronie WordPress (G-R357ZS6YTB); w podglądzie lokalnym trafiają tylko do dataLayer.
+window.mkpkGa = window.mkpkGa || function (n, p) { try { window.dataLayer = window.dataLayer || []; if (typeof window.gtag === 'function') { window.gtag('event', n, p || {}); } else { window.dataLayer.push(['event', n, p || {}]); } } catch (e) {} };
+
+// Kalkulator: liczy tylko w przeglądarce, nic nie wysyła. Do GA4 idzie wyłącznie wybrany cel (%), bez kwot.
+(function () {
+  var przychod = document.getElementById('kalk-przychod'), obecny = document.getElementById('kalk-obecny'), cel = document.getElementById('kalk-cel');
+  if (!przychod) return;
+  var celWart = document.getElementById('kalk-cel-wart'), kwota = document.getElementById('kalk-kwota'), opis = document.getElementById('kalk-opis');
+  var przyciski = document.querySelectorAll('.punkty button'), uzyty = false;
+  function zl(x) { return Math.round(x).toLocaleString('pl-PL').replace(/\s/g, '\u00a0') + '\u00a0zł'; }
+  function liczba(el) { var v = parseFloat(String(el.value).replace(',', '.')); return isFinite(v) && v > 0 ? v : 0; }
+  function przelicz() {
+    var p = liczba(przychod), o = Math.min(liczba(obecny), 100), c = parseInt(cel.value, 10);
+    celWart.textContent = c + '%';
+    przyciski.forEach(function (b) { b.classList.toggle('wyb', parseInt(b.getAttribute('data-cel'), 10) === c); });
+    if (!p) { kwota.textContent = '—'; opis.textContent = 'Wpisz miesięczny przychód sklepu.'; return; }
+    var dzis = p * o / 100, zCelem = p * c / 100, roznica = zCelem - dzis;
+    if (roznica <= 0) {
+      kwota.textContent = '0 zł / mies.';
+      opis.textContent = 'Maile dają już ' + String(o).replace('.', ',') + '% przychodu, czyli tyle albo więcej niż wybrany cel ' + c + '%. Audyt pokaże, czy automaty i dostarczalność to utrzymają.';
+    } else {
+      kwota.textContent = zl(roznica) + ' / mies.';
+      opis.textContent = 'Przy ' + zl(p) + ' przychodu maile dają dziś około ' + zl(dzis) + '. Przy celu ' + c + '% byłoby to ' + zl(zCelem) + ', czyli ' + zl(roznica * 12) + ' różnicy w skali roku.';
+    }
+  }
+  function zmiana() { przelicz(); if (!uzyty) { uzyty = true; setTimeout(function () { mkpkGa('kalkulator_uzyty', {cel: parseInt(cel.value, 10)}); }, 1500); } }
+  [przychod, obecny, cel].forEach(function (el) { el.addEventListener('input', zmiana); });
+  przyciski.forEach(function (b) { b.addEventListener('click', function () { cel.value = b.getAttribute('data-cel'); zmiana(); }); });
+  przelicz();
+})();
+
+// Pobranie PDF i klik „Zrób sam”.
+document.querySelectorAll('a[data-pdf]').forEach(function (a) { a.addEventListener('click', function () { mkpkGa('pdf_pobrany', {miejsce: a.getAttribute('data-pdf')}); }); });
+document.querySelectorAll('a[data-zrob-sam]').forEach(function (a) { a.addEventListener('click', function () { mkpkGa('zrob_sam_klik', {miejsce: a.getAttribute('data-zrob-sam')}); }); });
+
+// Formularz „Zamów audyt”: ten sam mechanizm co formularz kontaktu na marketingkrokpokroku.pl
+// (admin-ajax.php, action=mkpk_kontakt, reCAPTCHA v3 action=kontakt). Serwer zapisuje zgłoszenie we Flamingo
+// i wysyła je tylko na wnowak@autilo.eu. Do zgłaszającego nic nie idzie automatycznie.
+(function () {
+  var f = document.getElementById('zamow-form');
+  if (!f) return;
+  var z = new URLSearchParams(location.search).get('zrodlo');
+  if (z) f.zrodlo.value = ('10-za-opinie-' + z.toLowerCase().replace(/[^a-z0-9-]/g, '')).slice(0, 60);
+  var klucz = f.getAttribute('data-klucz'), status = f.querySelector('.zamow-status'), przycisk = f.querySelector('button[type=submit]');
+  function pokaz(t, ok) { status.textContent = t; status.className = 'zamow-status ' + (ok ? 'ok' : 'blad'); }
+  function zRecaptcha(cb) {
+    if (!klucz) { cb(''); return; }
+    function wykonaj() { grecaptcha.ready(function () { grecaptcha.execute(klucz, {action: 'kontakt'}).then(cb, function () { cb(''); }); }); }
+    if (window.grecaptcha && grecaptcha.execute) { wykonaj(); return; }
+    var s = document.createElement('script');
+    s.src = 'https://www.google.com/recaptcha/api.js?render=' + encodeURIComponent(klucz);
+    s.onload = wykonaj; s.onerror = function () { cb(''); };
+    document.head.appendChild(s);
+  }
+  f.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (!f.checkValidity()) { pokaz('Uzupełnij imię, e-mail i zaznacz zgodę na kontakt.', false); f.reportValidity && f.reportValidity(); return; }
+    przycisk.disabled = true; pokaz('Wysyłam…', true);
+    zRecaptcha(function (token) {
+      var d = new FormData();
+      ['zrodlo', 'potrzeba', 'firma_www', 'imie', 'email', 'strona'].forEach(function (n) { d.append(n, f[n].value); });
+      d.append('zgoda', f.zgoda.checked ? '1' : '');
+      d.append('wiadomosc', 'Zgłoszenie: 10 audytów za opinię.\nSystem mailowy: ' + f.system.value + '\n\n' + (f.tresc.value.trim() || '(bez dodatkowej wiadomości)'));
+      d.append('action', 'mkpk_kontakt');
+      d.append('recaptcha_token', token);
+      fetch('/wp-admin/admin-ajax.php', {method: 'POST', body: d, credentials: 'same-origin'})
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          var ok = !!(j && j.success);
+          pokaz((j && j.data && j.data.message) || (ok ? 'Dziękuję, odpiszę osobiście.' : 'Nie udało się wysłać. Napisz bezpośrednio na wnowak@autilo.eu.'), ok);
+          if (ok) { mkpkGa('formularz_wyslany', {zrodlo: f.zrodlo.value, system: f.system.value}); f.reset(); if (z) f.zrodlo.value = ('10-za-opinie-' + z.toLowerCase().replace(/[^a-z0-9-]/g, '')).slice(0, 60); }
+          else { przycisk.disabled = false; }
+        })
+        .catch(function () { pokaz('Błąd połączenia. Napisz bezpośrednio na wnowak@autilo.eu.', false); przycisk.disabled = false; });
+    });
+  });
+})();
+
 document.querySelectorAll('.kod button').forEach(function(b){
   b.addEventListener('click',function(){
     var t=b.previousElementSibling.innerText;
