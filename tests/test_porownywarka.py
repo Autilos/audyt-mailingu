@@ -317,6 +317,12 @@ class Pomocnicze(unittest.TestCase):
         self.assertEqual(d["liczby"]["maile"], 13)
         self.assertIsNone(d["zrodlo_systemow"])
         self.assertEqual((d["podwojne"]["z_potwierdzeniem"], d["podwojne"]["sklepy"]), (3, 4))
+        # Plik leży publicznie: domyślnie bez nazw sklepów, liczby zostają.
+        tekst = json.dumps(d, ensure_ascii=False)
+        for s in sklepy:
+            self.assertNotIn('"%s"' % s["nazwa"], tekst)
+        self.assertTrue(all("maile" in n and "nazwa" not in n for b in d["branze"] for n in b["najczesciej"]))
+        self.assertEqual(d["podwojne"]["przyklady_zachety"], [])
 
 
 if __name__ == "__main__":
