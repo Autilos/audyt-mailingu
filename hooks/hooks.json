@@ -1,0 +1,17 @@
+{
+  "description": "Przekazuje klucze API GetResponse i MailerLite z konfiguracji wtyczki skryptom audytu (bez wypisywania klucza)",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/klucz_z_konfiguracji.py"],
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

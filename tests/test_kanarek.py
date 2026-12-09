@@ -147,7 +147,7 @@ ID = {"campaignId", "workflowId", "newsletterId", "autoresponderId", "shopId", "
 # W przebiegu „opisowym” zostają też nietknięte statusy, typy i daty, żeby przeszły wszystkie gałęzie kodu.
 STRUKTURA = ID | {"status", "type", "unit", "platform", "currency", "isActive", "isDefault", "createdOn", "sendOn",
                   "dateStart", "created_at", "finished_at", "started_at", "scheduled_for", "processedAt", "flags",
-                  "DKIMWarning", "hasDMARCWarning", "float", "string"}
+                  "DKIMWarning", "hasDMARCWarning", "float", "string", "optinTypes"}
 
 
 def zatruj(x, K, system, sciezka, nie_ruszaj, pole=""):
@@ -174,8 +174,11 @@ def _stat_gr(sent):
 
 
 GR_ODPOWIEDZI = [
-    (r"^/campaigns$", "/campaigns", lambda q: [{"campaignId": "L1", "name": "Klienci sklepu"},
-                                                {"campaignId": "L2", "name": "Newsletter"}]),
+    (r"^/campaigns$", "/campaigns", lambda q: [
+        {"campaignId": "L1", "name": "Klienci sklepu",
+         "optinTypes": {"email": "double", "api": "single", "import": "single", "webform": "double"}},
+        {"campaignId": "L2", "name": "Newsletter",
+         "optinTypes": {"email": "double", "api": "single", "import": "single", "webform": "single"}}]),
     (r"^/campaigns/statistics/list-size$", "/campaigns/statistics/list-size",
      lambda q: {"L1": [{"totalSubscribers": 1200, "addedSubscribers": 40, "removedSubscribers": 5, "createdOn": WCZORAJ}]}),
     (r"^/campaigns/statistics/subscriptions$", "/campaigns/statistics/subscriptions",
@@ -293,10 +296,12 @@ class Atrapa:
         self.system, self.odpowiedzi, self.prefiks, self.nie_ruszaj = system, odpowiedzi, prefiks, nie_ruszaj
         self.K = Kanarki()
         self.zapytania = []
+        self.metody = []  # (metoda HTTP, treść zapytania) każdego wywołania — audyt to wyłącznie GET bez treści
         self.sciezki = set()
 
     def __call__(self, req, timeout=None):
         self.zapytania.append((req.full_url, dict(req.header_items())))
+        self.metody.append((req.get_method(), req.data))
         u = urllib.parse.urlsplit(req.full_url)
         sciezka = u.path[len(self.prefiks):]
         q = dict(urllib.parse.parse_qsl(u.query))
@@ -369,6 +374,11 @@ class TestKanarek(unittest.TestCase):
                         pliki[f"pamięć: {n[:12]}…"] = plik.read()
                     self.assertNotIn(KLUCZ, n)
             pliki["adresy zapytań"] = "\n".join(u for u, _ in atrapa.zapytania)
+
+        # 0. Tylko odczyt: każde zapytanie do API to GET bez treści (żadnego POST/PUT/PATCH/DELETE).
+        self.assertTrue(atrapa.metody)
+        self.assertEqual({m for m, _ in atrapa.metody}, {"GET"}, "audyt wysłał zapytanie inne niż GET")
+        self.assertTrue(all(d is None for _, d in atrapa.metody), "zapytanie z treścią (body)")
 
         # 1. Każda dozwolona ścieżka została odpytana (atrapa pokrywa całą listę).
         nieodpytane = [r.pattern for r in modul.DOZWOLONE_SCIEZKI if not any(r.match(x) for x in atrapa.sciezki)]

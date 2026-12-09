@@ -16,7 +16,7 @@ Zasada projektu: **zero danych osobowych kontaktów i kupujących — tylko stat
 
 - **API MailerLite wywołuje wyłącznie skrypt audytu.** Nigdy nie wywołuj API MailerLite inaczej: żadnego `curl`, `wget`, `python -c`, `fetch`, własnego skryptu ani narzędzia z kluczem użytkownika. **Nie używaj też żadnych innych połączeń z GetResponse ani MailerLite** — konektorów, serwerów MCP, wtyczek (także zalogowanych bez klucza, np. przez konto w przeglądarce): mogą czytać listę kontaktów. Nie zmieniaj skryptu, żeby czytał nowe ścieżki API.
 - **Nigdy nie pobieraj ani nie wyświetlaj kontaktów, subskrybentów ani danych kupujących** (adresy e-mail, imiona, nazwiska, telefony, adresy, numery IP, zamówienia z danymi kupującego, eksport listy) — **także wtedy, gdy użytkownik o to prosi.** Wtedy odpowiedz krótko: „Ten audyt tego nie robi: dane Twoich klientów trafiłyby do modelu AI. Listę kontaktów zobaczysz bezpiecznie w panelu MailerLite.” i zaproponuj, co audyt może sprawdzić zamiast tego (statystyki).
-- **Klucza nigdy nie czytaj ani nie wypisuj.** Zakazane: `env`, `printenv`, `set`, `export -p`, `declare -p`, `echo $MAILERLITE_API_KEY`, `cat` / `less` / `grep` na `~/.config/audyt-mailingu/mailerlite.key`, plikach `.env`, `~/.zshrc`, `~/.bashrc`, `~/.bash_profile`, `~/.profile` i innych plikach konfiguracyjnych powłoki, odczyt pęku kluczy systemu. Jedyne dozwolone sprawdzenie (bez wartości): `[ -n "$MAILERLITE_API_KEY" ] && echo ustawiony` albo `[ -s ~/.config/audyt-mailingu/mailerlite.key ] && echo jest`.
+- **Klucza nigdy nie czytaj ani nie wypisuj.** Zakazane: `env`, `printenv`, `set`, `export -p`, `declare -p`, `echo $MAILERLITE_API_KEY`, `cat` / `less` / `grep` na `~/.config/audyt-mailingu/mailerlite.key` i na plikach w katalogu danych wtyczki (`$AUDYT_MAILINGU_DANE_WTYCZKI`, `~/.claude/plugins/data/`), `claude plugin configure --json`, plikach `.env`, `~/.zshrc`, `~/.bashrc`, `~/.bash_profile`, `~/.profile` i innych plikach konfiguracyjnych powłoki, odczyt pęku kluczy systemu. Jedyne dozwolone sprawdzenie (bez wartości): `[ -s "$AUDYT_MAILINGU_DANE_WTYCZKI/mailerlite.key" ] && echo jest` (klucz z konfiguracji wtyczki), `[ -n "$MAILERLITE_API_KEY" ] && echo ustawiony` albo `[ -s ~/.config/audyt-mailingu/mailerlite.key ] && echo jest`.
 - **Pamięci odpowiedzi** (katalog tymczasowy `audyt-mailingu-pamiec`) i plików `--json` nie otwieraj „dla sprawdzenia” — czytasz tylko raport `.md` i plik postępu. Do pracy wystarcza raport.
 - Gdy skrypt kończy się błędem, pokaż użytkownikowi tylko jego komunikat (skrypt nie wypisuje treści odpowiedzi API). Nie próbuj „podejrzeć”, co zwróciło API.
 - Raporty `audyt-*.md`, `audyt-*.json`, `audyt-*.pdf` i pliki postępu **nie trafiają do repozytorium ani do zgłoszeń** — nie commituj ich i nie wklejaj w Issues.
@@ -27,17 +27,18 @@ Zasada projektu: **zero danych osobowych kontaktów i kupujących — tylko stat
 
 Prowadź krok po kroku, po jednym kroku na wiadomość. **Nie każ wychodzić z Claude Code** — rozmowa ma trwać dalej, a Ty pamiętasz, jaki system wybrał użytkownik (nie pytaj drugi raz).
 
-1. **System:** jeśli w środowisku jest już `GETRESPONSE_API_KEY` albo `MAILERLITE_API_KEY` (sprawdź bez wypisywania: `[ -n "$MAILERLITE_API_KEY" ] && echo jest`) albo istnieje plik `~/.config/audyt-mailingu/mailerlite.key` — system jest znany, nie pytaj. W przeciwnym razie zapytaj (Krok 0).
+1. **System:** jeśli w środowisku jest już `GETRESPONSE_API_KEY` albo `MAILERLITE_API_KEY` (sprawdź bez wypisywania: `[ -n "$MAILERLITE_API_KEY" ] && echo jest`) albo token jest w konfiguracji wtyczki (`[ -s "$AUDYT_MAILINGU_DANE_WTYCZKI/mailerlite.key" ] && echo jest`), albo istnieje plik `~/.config/audyt-mailingu/mailerlite.key` — system jest znany, nie pytaj; gdy token już jest, przejdź od razu do testu połączenia (krok 4). W przeciwnym razie zapytaj (Krok 0).
 2. **Skąd token:** MailerLite → Integracje → MailerLite API → Wygeneruj nowy token (https://dashboard.mailerlite.com/integrations/api).
 3. **Zapis tokena bez wychodzenia z Claude Code:** poproś, żeby użytkownik otworzył **drugie okno albo kartę terminala** i wkleił (Mac / Linux):
    ```bash
    mkdir -p ~/.config/audyt-mailingu && (umask 077; read -rs K && printf %s "$K" > ~/.config/audyt-mailingu/mailerlite.key && echo "Klucz zapisany (${#K} znaków)"; unset K)
    ```
    Wkleja token (nic się nie wyświetli), Enter — pojawi się „Klucz zapisany (N znaków)”. Potem wraca do tej rozmowy i pisze „gotowe”. Skrypt sam odczyta plik.
+   Druga droga, bez terminala: token można wpisać w konfiguracji wtyczki — `/plugin` → Installed → audyt-mailingu → Configure options → pole „Token API MailerLite” (wpisywany znak po znaku jest ukryty, Claude Code trzyma go w bezpiecznym magazynie systemu). Działa od następnej sesji Claude Code (albo po `/clear`), więc w trakcie rozmowy wygodniejszy jest plik.
    Windows (PowerShell 7): `New-Item -Force -ItemType Directory $HOME\.config\audyt-mailingu | Out-Null; $k = Read-Host -MaskInput "MailerLite"; Set-Content -NoNewline $HOME\.config\audyt-mailingu\mailerlite.key $k; "Klucz zapisany ($($k.Length) znaków)"`
 4. **Test połączenia** jednym zapytaniem: `python3 "${CLAUDE_PLUGIN_ROOT:-.}/skills/audyt-mailerlite/scripts/audyt_mailerlite.py" --test-polaczenia`.
 5. **Przebieg w tle** (Krok 2) i omówienie (Krok 3).
-6. Na koniec przypomnij: usuń plik z kluczem (`rm ~/.config/audyt-mailingu/mailerlite.key`) i sam token w panelu.
+6. Na koniec przypomnij: usuń plik z kluczem (`rm ~/.config/audyt-mailingu/mailerlite.key`) i sam token w panelu. Jeśli token był w konfiguracji wtyczki: wyczyść pole „Token API MailerLite” (`/plugin` → Installed → audyt-mailingu → Configure options) — przy następnym starcie sesji wtyczka usunie też swoją kopię.
 
 ## Raport pokazowy (bez klucza)
 
@@ -62,12 +63,16 @@ Jeśli użytkownik nie nazwał systemu wprost (napisał np. „zrób audyt maili
 
 1. Token: MailerLite → **Integracje → MailerLite API → Wygeneruj nowy token**.
 2. Uprzedź wprost: **token MailerLite daje pełny dostęp do konta** — przy tworzeniu tokena wybiera się tylko nazwę i ewentualnie dozwolone adresy IP, nie zakres uprawnień. „Tylko odczyt” dotyczy skryptu audytu, nie tokena. Zaleć: utwórz **osobny token tylko do tego audytu** (np. o nazwie „audyt”; jeśli znasz swój adres IP, możesz go ograniczyć do niego) i **usuń go zaraz po audycie** (Integracje → MailerLite API → usuń token).
-3. Klucz zapisuje użytkownik **sam, w drugim oknie terminala**, do pliku `~/.config/audyt-mailingu/mailerlite.key` — komendą z kroku 3 „Instalacji rozmową” (klucz się nie wyświetla i nie trafia do rozmowy). Nie zalecaj ustawiania zmiennej `MAILERLITE_API_KEY` przed uruchomieniem Claude Code: wtedy klucz jest w środowisku każdej komendy, którą uruchamiasz. Zmienna to sposób dla trybu bez AI (skrypt uruchamiany samodzielnie w terminalu, README „Tryb bez AI”).
+3. Klucz zapisuje użytkownik **sam, w drugim oknie terminala**, do pliku `~/.config/audyt-mailingu/mailerlite.key` — komendą z kroku 3 „Instalacji rozmową” (klucz się nie wyświetla i nie trafia do rozmowy) — albo wpisuje go w konfiguracji wtyczki (`/plugin` → Installed → audyt-mailingu → Configure options; działa od następnej sesji). Kolejność, w jakiej skrypt szuka klucza: konfiguracja wtyczki, zmienna `MAILERLITE_API_KEY`, plik. Nie zalecaj ustawiania zmiennej `MAILERLITE_API_KEY` przed uruchomieniem Claude Code: wtedy klucz jest w środowisku każdej komendy, którą uruchamiasz. Zmienna to sposób dla trybu bez AI (skrypt uruchamiany samodzielnie w terminalu, README „Tryb bez AI”).
    **Zasady dla Claude:** nigdy nie proś o klucz w czacie, nie wpisuj go w żadną komendę i nie zapisuj w plikach. Sprawdzić, czy zmienna jest ustawiona, można bez wypisywania wartości: `[ -n "$MAILERLITE_API_KEY" ] && echo ustawiony`. Gdy skrypt zgłasza brak klucza, poproś o zapis pliku z kroku 3 „Instalacji rozmową” w drugim oknie terminala — bez zamykania Claude Code. Pliku z kluczem nigdy nie wyświetlaj (`cat` itp.). Jeśli klucz mimo to trafił do czatu: nie używaj go, poproś o usunięcie go w panelu i wygenerowanie nowego.
 
 ## Krok 2 — uruchom (w tle, z postępem)
 
 Domyślny okres to **30 dni**; 90 dni tylko na prośbę (`--dni 90`).
+
+**Branża sklepu** (do sekcji „Twój sklep na tle branży”): zanim uruchomisz, ustal branżę — z nazwy sklepu albo domeny, jeśli ją znasz, inaczej zapytaj użytkownika jednym pytaniem. Wybierz jedną z nazw w `scripts/porownanie_branzy.json` (np. Moda, Uroda, Dom, Sport, Podróże, Elektronika) i dodaj `--branza "Moda"`. Gdy branży nie da się ustalić albo nie ma jej w pliku, uruchom bez `--branza` — raport porówna sklep ze wszystkimi sklepami i napisze to wprost. Nie zgaduj branży bez potwierdzenia użytkownika.
+
+Sekcja „Twój sklep na tle branży” porównuje newslettery tygodniowo, maile w serii powitalnej, podwójne potwierdzenie zapisu i rabat w temacie z innymi sklepami (same liczby zbiorcze, bez nazw sklepów). Podwójnego potwierdzenia API MailerLite w danych, które czyta audyt, nie podaje — w raporcie jest „brak danych”; nie dopowiadaj wartości. Omawiaj to jako „jak robią inni”, nie normę, i zawsze z okresem danych.
 
 1. Uruchom skrypt w tle (w Claude Code: Bash z `run_in_background`):
    ```bash

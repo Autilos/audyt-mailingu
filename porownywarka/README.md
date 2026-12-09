@@ -6,9 +6,10 @@ Strona `/porownywarka-newsletterow/` na marketingkrokpokroku.pl: jak często, ki
 
 | Plik | Gdzie na serwerze | Co robi |
 |---|---|---|
-| `generuj_dane.py` | — (uruchamiany lokalnie) | Z `maile.jsonl`, `klasyfikacja.jsonl`, `sklepy.json` i najnowszego `Raporty/Monitor-*.md` robi jeden plik JSON ze wszystkimi liczbami strony. Do pliku trafiają tylko liczby i nazwy sklepów — bez tematów, treści, adresów i nazwy skrzynki. |
+| `generuj_dane.py` | — (uruchamiany lokalnie) | Z `maile.jsonl`, `klasyfikacja.jsonl`, `sklepy.json` i najnowszego `Raporty/Monitor-*.md` robi jeden plik JSON ze wszystkimi liczbami strony. Do pliku trafiają tylko liczby (nazwy sklepów tylko z `--z-nazwami`, do podglądu lokalnego) — bez tematów, treści, adresów i nazwy skrzynki. |
 | `wp/page-porownywarka-newsletterow.twig` | `wp-content/themes/_sdc/views/templates/` | Szablon strony (rozszerza `templates/usluga.twig`, style zawężone do `.usl .pn`). Wszystko renderuje serwer, JS tylko przełącza branże i wysyła formularz. |
 | `wp/mkpk-porownywarka.php` | `wp-content/mu-plugins/` | `mkpk_porownywarka_dane()` czyta `wp-content/uploads/mkpk-porownywarka/dane.json`; obsługa formularza (`admin-ajax.php?action=mkpk_porownywarka`). |
+| `generuj_branze_audytu.py` | — (uruchamiany lokalnie) | Dane do sekcji raportu audytu „Twój sklep na tle branży”: same liczby zbiorcze na branżę (ostatnie 10 dni, tylko sklepy zapisane przed tym okresem; wynik przy mniej niż 5 sklepach nie trafia do pliku). Zapisuje `skills/audyt-*/scripts/porownanie_branzy.json` (ten sam plik w obu skillach) — po odświeżeniu commit i wersja skilla. |
 | `odswiez.sh` | — | Bez interakcji: generuje JSON, wgrywa go na serwer, czyści cache, sprawdza żywą stronę (HTTP 200 + liczby), zapisuje historię pomiarów i dziennik odświeżeń (zmienne `MKPK_SSH`, `MKPK_WP` albo plik `~/.config/mkpk-porownywarka.env`). |
 
 ## Odświeżenie liczb
@@ -29,7 +30,10 @@ Do automatu raz dziennie. Kod wyjścia ≠ 0 = coś nie przeszło (2: strona nie
 - **Tabela porównawcza** (`branze[].tabela`, `ogolem`) — maili w tygodniu, % ofert i rabatów, potwierdzenie zapisu (x z y), rabat na powitanie (x z y). Na stronie liczby pełne, poniżej 2 z jednym miejscem po przecinku. `wyroznienie` = najwyższa/najniższa wartość w kolumnie po zaokrągleniu, bez branż z małą liczbą maili i bez „x z y” przy y < 3.
 - **Wnioski** (`branze[].wnioski`) — trzy zdania z porównaniem branży do wszystkich sklepów, bez nowych liczb.
 - **Ciekawostki** — najwyżej 4, bez liczb z tabeli.
+- **Black Friday w skrzynce** (`black_friday`, sekcja `#black-friday`) — maile z 27.11 (czas polski, pole `data`) od sklepów `zapisany` z datą zapisu przed 27.11, bez typu `potwierdzenie`, ten sam mail raz (sklep, temat bez spacji na brzegach, data z minutą). Porównanie dni bez `powitalny` i `potwierdzenie`, dla każdego okna na sklepach zapisanych przed jego pierwszym dniem (ta sama grupa w dniu BF): mediana 13–18.11 na zapisanych do 12.11, mediana 21–26.11 na zapisanych do 20.11. Emoji liczone szerzej niż w ciekawostkach (też ⏰ ⏳ ⌛, bez ♡). Branże: warianty Beauty/Uroda/Kosmetyki/Drogerie → Uroda, Odzież/obuwie → Moda. Bez nazw sklepów i tematów. Daty w stałych `BF_*` w generatorze.
 - Sekcja „Jak liczę” jest w szablonie, ale ukryta (`{% set pokaz_metode = false %}`); `true` ją przywraca.
+- Pełna lista sklepów w kartach branż („Pokaż wszystkie sklepy”) jest w szablonie, ale ukryta (`{% set pokaz_sklepy = false %}`); `true` ją przywraca. Flaga siedzi w szablonie, więc `odswiez.sh` (wgrywa tylko JSON) jej nie cofa.
+- Nazwy sklepów w „Najwięcej maili przysłały” i w przykładach rabatu w temacie prośby o potwierdzenie też są ukryte (`{% set pokaz_marki = false %}`): zamiast nazw strona pokazuje tylko liczby maili trzech najaktywniejszych sklepów. Plik `dane.json` leży publicznie w `wp-content/uploads`, więc generator domyślnie wycina z niego nazwy sklepów (`przyklady` i `przyklady_zachety` puste, w `najczesciej` same liczby maili). `--z-nazwami` zostawia je tylko do podglądu lokalnego — takiego pliku nie wgrywaj; `pokaz_marki = true` ma sens dopiero z takim plikiem.
 - Karta branży tylko przy co najmniej 3 sklepach, które coś przysłały; mniejsze branże są wymienione z nazwy.
 
 ## Formularz „Dodaj swój sklep”

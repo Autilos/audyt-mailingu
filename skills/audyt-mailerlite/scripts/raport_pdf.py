@@ -40,6 +40,8 @@ code { background: #f3ead8; padding: 0 3px; border-radius: 3px; font-size: 9pt; 
 strong { color: #1c0003; }
 ol li, ul li { margin: 3px 0; }
 a { color: #8a1020; }
+blockquote { margin: 10px 0 14px; padding: 8px 12px; background: #f7f2e7; border-left: 4px solid #c8102e; }
+blockquote p { margin: 0; }
 .stopka { margin-top: 26px; text-align: center; font-size: 8.5pt; color: #6e2028; border-top: 2px solid #d7bb79; padding-top: 6px; page-break-inside: avoid; }
 """
 
@@ -76,7 +78,7 @@ def bez_sekcji_dla_ai(md):
 
 
 def md_na_html(md):
-    """Prosty konwerter: nagłówki, akapity, listy (- i 1.), tabele, pogrubienia, kod w linii."""
+    """Prosty konwerter: nagłówki, akapity, listy (- i 1.), tabele, cytaty (>), pogrubienia, kod w linii."""
     wyj, lista, akapit = [], None, []
     linie = md.splitlines()
 
@@ -99,6 +101,13 @@ def md_na_html(md):
             zamknij()
             n = len(m.group(1))
             wyj.append(f"<h{n}>{inline(m.group(2))}</h{n}>"); i += 1; continue
+        if l.lstrip().startswith(">"):
+            # Cytat Markdown (np. adnotacja „Raport pokazowy — dane zmyślone”): ramka zamiast surowego „> ”.
+            zamknij()
+            cytat = []
+            while i < len(linie) and linie[i].lstrip().startswith(">"):
+                cytat.append(re.sub(r"^\s*>\s?", "", linie[i]).strip()); i += 1
+            wyj.append("<blockquote><p>" + " ".join(inline(x) for x in cytat if x) + "</p></blockquote>"); continue
         if l.lstrip().startswith("|") and i + 1 < len(linie) and re.match(r"^\s*\|[\s:|-]+\|\s*$", linie[i + 1]):
             zamknij()
             komorki = lambda x: [c.strip() for c in x.strip().strip("|").split("|")]

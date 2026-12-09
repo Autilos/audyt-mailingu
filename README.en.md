@@ -23,6 +23,7 @@ Supports **GetResponse** and **MailerLite**.
 - **List health**: contacts gained and lost during the audit period, signup sources and removal reasons (GetResponse); the state of groups — active, unsubscribed, bounced, spam (MailerLite).
 - **Deliverability** (GetResponse): whether the sender domain is verified and whether there are DKIM or DMARC warnings.
 - **Revenue as seen by GetResponse**, and — if you provide your store's figures — a comparison with them.
+- **Your store compared with your industry**: newsletters per week, emails in the welcome series, double opt-in and the share of newsletters with a discount in the subject line — compared with other Polish stores from the [newsletter comparison](https://marketingkrokpokroku.pl/porownywarka-newsletterow/) (aggregate numbers only, no store names; the data ships with the repository, so it works offline). If your industry has fewer than 5 stores, the comparison uses all stores. Anything the API can't provide is marked "no data" (in the report: „brak danych”).
 
 The result is a report in Polish: the most important problems first, then **recommendations in the order you should do them** (only for what was actually found), then the details. The report can be turned into a PDF: `python3 skills/audyt-getresponse/scripts/raport_pdf.py audyt-getresponse.md` (needs Chrome, Chromium or Edge; without them you get an HTML file to print).
 
@@ -87,13 +88,17 @@ At the end the test lists the fields where a first and last name can still pass 
 
 2. Type **„zrób audyt mailingu”** ("run an email audit") — the skill walks you through it step by step: which platform, where to get the key, how to save it without pasting it into the chat and **without closing Claude Code**, a connection test, the run itself, and a reminder to delete the key.
 
-**Saving the key without closing Claude Code:** open a second terminal window or tab and paste (Mac / Linux):
+**Key in the plugin configuration (simplest):** when the plugin is installed (enabled), Claude Code asks for „Klucz API GetResponse” (GetResponse API key) and „Token API MailerLite” (MailerLite API token) — fill in the one you use and leave the other empty. The key is masked while you type, and Claude Code keeps it in the system's secure credential store, not in the settings file. Change or remove it in `/plugin` → Installed → audyt-mailingu → Configure options; changes apply from the next session. Commands that Claude runs don't receive configuration values directly, so at session start the plugin copies the key into an owner-only file in its data directory (`~/.claude/plugins/data/…`, deleted together with the plugin), and the script reads it from there. The key doesn't go into the chat or into environment variables. Once you clear the field, that copy is removed at the next session start.
+
+**Saving the key without closing Claude Code (instead of the configuration):** open a second terminal window or tab and paste (Mac / Linux):
 
 ```bash
 mkdir -p ~/.config/audyt-mailingu && (umask 077; read -rs K && printf %s "$K" > ~/.config/audyt-mailingu/getresponse.key && echo "Klucz zapisany (${#K} znaków)"; unset K)
 ```
 
 Paste the key (nothing will be displayed) and press Enter — you'll see „Klucz zapisany (N znaków)” ("Key saved (N characters)"). Go back to Claude Code and type „gotowe” ("done"). For MailerLite the file is called `mailerlite.key`. After the audit, delete the file: `rm ~/.config/audyt-mailingu/getresponse.key`.
+
+The script looks for the key in this order: plugin configuration, the `GETRESPONSE_API_KEY` / `MAILERLITE_API_KEY` variable, the file in `~/.config/audyt-mailingu/`.
 
 **Large account?** By default the audit covers 30 days (90 on request), runs in the background and shows progress (the `audyt-getresponse.postep.txt` file). If it gets interrupted, a rerun doesn't start from scratch — it remembers the API responses it already fetched for 12 hours (in a temporary directory, without personal data).
 
@@ -125,7 +130,7 @@ python skills/audyt-getresponse/scripts/raport_pdf.py audyt-getresponse.md
 
 The script connects only to the official GetResponse or MailerLite API. You read the report (`.md` and `.pdf`) yourself. The PDF needs Chrome, Chromium or Edge (without them you get an HTML file to print); the browser runs invisibly in the background and offline. Try it first without a key: add `--pokaz`.
 
-Useful options: 30 days by default, `--dni 90` for a longer period; progress in `<report>.postep.txt`; `--test-polaczenia` checks the key with a single request; comparison with store figures (GetResponse): `--przychod-sklepu 12345 --zamowienia-sklepu 67`. Delete the key in the panel after the audit.
+Useful options: 30 days by default, `--dni 90` for a longer period; progress in `<report>.postep.txt`; `--test-polaczenia` checks the key with a single request; comparison with store figures (GetResponse): `--przychod-sklepu 12345 --zamowienia-sklepu 67`; industry for the comparison with other stores: `--branza Moda` (names in `scripts/porownanie_branzy.json`). Delete the key in the panel after the audit.
 
 Tests: `python3 -m unittest discover -s tests -v`.
 
