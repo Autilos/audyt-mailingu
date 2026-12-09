@@ -1,5 +1,13 @@
 # Zmiany
 
+## Raport PDF: adnotacja pokazowa bez „> ” — 2026-12-01
+
+Wersja bez zmian — zmiana w `raport_pdf.py` trafi do użytkowników z najbliższą wersją wtyczki (0.4.0).
+
+- `raport_pdf.py` (w obu skillach): cytat Markdown (`> …`) zamienia się w ramkę, zamiast drukować surowe „> ” przed „Raport pokazowy — dane zmyślone”.
+- `landing/przykladowy-raport-audyt-mailingu.pdf` wygenerowany na nowo (`--pokaz --dni 90`).
+- Test `tests/test_raport_pdf_cytat.py`: cytat w HTML i identyczność `raport_pdf.py` w obu skillach.
+
 ## 0.3.11 — 2026-12-09
 
 Przygotowanie do zgłoszenia wtyczki do katalogu pluginów Claude Code. Audyt nadal tylko czyta (GET) i nie pobiera danych osobowych; zakres odczytywanych ścieżek API bez zmian.
@@ -10,9 +18,9 @@ Przygotowanie do zgłoszenia wtyczki do katalogu pluginów Claude Code. Audyt na
 - GitHub Actions (`.github/workflows/testy.yml`): przy każdym pushu i PR test „tylko GET”, kanarek i wszystkie testy, bez kluczy API.
 - Nowy test `tests/test_tylko_get.py`: kontrola statyczna całego kodu wtyczki (jedyne połączenie to `Request(url, headers=…)` bez treści i bez metody, przez otwieracz bez przekierowań; żadnych innych bibliotek sieciowych), atrapa klienta odrzucająca wszystko poza GET, testy haka i kolejności odczytu klucza. Kanarek sprawdza teraz także, że każde zapytanie pełnego audytu to GET bez treści.
 
-## Strona /audyt-mailingu/ — 2026-12-01 (nie wdrożone na żywo)
+## Strona /audyt-mailingu/ — 2026-12-01 (wdrożone na żywo 01.12, WP 3616)
 
-Skill audytu bez zmian, wersja bez zmian. Zmiany tylko w `landing/index.html`; WP 3616 nieruszony.
+Skill audytu bez zmian, wersja bez zmian. Zmiany w `landing/index.html`, na żywo w treści strony 3616 i w szablonie `page-audyt-mailingu.twig`; PDF w mediach WP. Przycisk „Zrób audyt za mnie” zastąpiony przez „Zamów audyt”.
 
 - Kalkulator „Ile sprzedaży zostawiasz na stole?”: przychód sklepu, obecny udział maili i suwak celu; wynik = przychód × różnica udziałów w zł/mies. Liczy w przeglądarce, nic nie wysyła. Punkty orientacyjne 12% / 27% / 30% z jawnymi źródłami (blog Klaviyo 9.12.2025, raport Klaviyo za IV kw. 2016) i zastrzeżeniem, że to nie prognoza.
 - Dwie ścieżki: „Zamów audyt” (formularz „10 audytów za opinię”) wysoko na stronie, „Zrób sam w Claude Code” przy instrukcji. Formularz używa istniejącego mechanizmu WP (`admin-ajax.php`, `action=mkpk_kontakt`, reCAPTCHA v3, Flamingo + mail tylko na wnowak@autilo.eu), `potrzeba=audyt-mailingu`, `zrodlo=audyt-10-za-opinie`.
