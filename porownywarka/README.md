@@ -9,6 +9,7 @@ Strona `/porownywarka-newsletterow/` na marketingkrokpokroku.pl: jak często, ki
 | `generuj_dane.py` | — (uruchamiany lokalnie) | Z `maile.jsonl`, `klasyfikacja.jsonl`, `sklepy.json` i najnowszego `Raporty/Monitor-*.md` robi jeden plik JSON ze wszystkimi liczbami strony. Do pliku trafiają tylko liczby (nazwy sklepów tylko z `--z-nazwami`, do podglądu lokalnego) — bez tematów, treści, adresów i nazwy skrzynki. |
 | `wp/page-porownywarka-newsletterow.twig` | `wp-content/themes/_sdc/views/templates/` | Szablon strony (rozszerza `templates/usluga.twig`, style zawężone do `.usl .pn`). Wszystko renderuje serwer, JS tylko przełącza branże i wysyła formularz. |
 | `wp/mkpk-porownywarka.php` | `wp-content/mu-plugins/` | `mkpk_porownywarka_dane()` czyta `wp-content/uploads/mkpk-porownywarka/dane.json`; obsługa formularza (`admin-ajax.php?action=mkpk_porownywarka`). |
+| `generuj_branze_audytu.py` | — (uruchamiany lokalnie) | Dane do sekcji raportu audytu „Twój sklep na tle branży”: same liczby zbiorcze na branżę (ostatnie 10 dni, tylko sklepy zapisane przed tym okresem; wynik przy mniej niż 5 sklepach nie trafia do pliku). Zapisuje `skills/audyt-*/scripts/porownanie_branzy.json` (ten sam plik w obu skillach) — po odświeżeniu commit i wersja skilla. |
 | `odswiez.sh` | — | Bez interakcji: generuje JSON, wgrywa go na serwer, czyści cache, sprawdza żywą stronę (HTTP 200 + liczby), zapisuje historię pomiarów i dziennik odświeżeń (zmienne `MKPK_SSH`, `MKPK_WP` albo plik `~/.config/mkpk-porownywarka.env`). |
 
 ## Odświeżenie liczb

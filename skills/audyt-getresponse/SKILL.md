@@ -71,6 +71,8 @@ Jeśli użytkownik nie nazwał systemu wprost (napisał np. „zrób audyt maili
 
 Domyślny okres to **30 dni** (szybciej przy dużych kontach); 90 dni tylko na prośbę (`--dni 90`).
 
+**Branża sklepu** (do sekcji „Twój sklep na tle branży”): zanim uruchomisz, ustal branżę — z nazwy sklepu albo domeny, jeśli ją znasz, inaczej zapytaj użytkownika jednym pytaniem. Wybierz jedną z nazw w `scripts/porownanie_branzy.json` (np. Moda, Uroda, Dom, Sport, Podróże, Elektronika) i dodaj `--branza "Moda"`. Gdy branży nie da się ustalić albo nie ma jej w pliku, uruchom bez `--branza` — raport porówna sklep ze wszystkimi sklepami i napisze to wprost. Nie zgaduj branży bez potwierdzenia użytkownika.
+
 1. Uruchom skrypt **od razu w tle** — w Claude Code narzędziem Bash z `run_in_background`, poza nim z `nohup … &`:
    ```bash
    python3 "${CLAUDE_PLUGIN_ROOT:-.}/skills/audyt-getresponse/scripts/audyt_getresponse.py" --raport audyt-getresponse.md
@@ -98,6 +100,11 @@ Jak czytać wyniki:
 | Wypisy > 0,5% na wysyłkę | Treść lub częstotliwość męczy odbiorców | Rzadziej, lepiej dobrany segment |
 | Skargi na spam ≥ 0,3% (powyżej 0,1% — ostrzeżenie) | Google wymaga od nadawców masowych poniżej 0,3% i zaleca poniżej 0,1% | Pilne: segmentacja, łatwiejszy wypis, czyszczenie bazy |
 | Kliknięcia < 0,5% | Mail praktycznie nic nie robi | Zmień ofertę/temat albo wyłącz |
+
+### Twój sklep na tle branży
+
+- Porównuje cztery liczby konta z innymi polskimi sklepami z porównywarki newsletterów (plik `scripts/porownanie_branzy.json`, same liczby zbiorcze, bez nazw sklepów): newsletterów tygodniowo, maili w serii powitalnej, podwójne potwierdzenie zapisu (z ustawień największej listy, zapis przez formularze) i odsetek newsletterów z rabatem w temacie. Gdy w branży jest mniej niż 5 sklepów, raport pokazuje wynik wszystkich sklepów i pisze to wprost. Gdy czegoś nie da się policzyć z API, w tabeli jest „brak danych” — nie dopowiadaj wartości.
+- Omawiaj to jako „jak robią inni”, a nie normę: więcej maili czy rabatów nie znaczy lepiej. Zawsze podaj okres danych innych sklepów i to, że liczby konta są z okresu audytu (to nie te same dni). Nie wymieniaj nazw innych sklepów — w danych ich nie ma i nie szukaj ich gdzie indziej.
 
 ### Seria powitalna i rekomendacje
 

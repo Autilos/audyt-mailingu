@@ -33,6 +33,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from seria_powitalna import klasyfikuj, wniosek_serii  # noqa: E402
 from rekomendacje import rekomendacja_serii, uloz, sekcja_dla_ai  # noqa: E402
 from wspolne import Postep, Pamiec, klucz_z_env_albo_pliku, przytnij, maskuj_wszystko, KOD  # noqa: E402
+from porownanie_branzy import porownaj, konto_mailerlite, sekcja as sekcja_branzy, wczytaj as wczytaj_branze, BRANZA_POKAZU  # noqa: E402
 
 API = "https://connect.mailerlite.com/api"
 HOST_API = "connect.mailerlite.com"
@@ -379,6 +380,7 @@ def main():
     ap.add_argument("--test-polaczenia", action="store_true", help="tylko sprawdź, czy token działa (jedno zapytanie), i zakończ")
     ap.add_argument("--raport", default="audyt-mailerlite.md")
     ap.add_argument("--json", default="")
+    ap.add_argument("--branza", default=None, help="branża sklepu do porównania z innymi sklepami (np. Moda, Uroda); bez niej — porównanie ze wszystkimi")
     ap.add_argument("--pokaz", action="store_true", help="tryb pokazowy: bez tokena i bez internetu, na zmyślonych danych sklepu z herbatą")
     a = ap.parse_args()
     if a.dni < 1:
@@ -520,6 +522,8 @@ def main():
                 "klasa": m["klasa"], "powod": m["powod"]} for m in x["maile"]]
         poz.sort(key=lambda m: (m["dzien"] is None, m["dzien"] or 0))
         D["seria_powitalna"].append({"automat": x["nazwa"], "maile": poz, "wnioski": wniosek_serii(poz)})
+
+    D["na_tle_branzy"] = porownaj(konto_mailerlite(D), a.branza or (BRANZA_POKAZU if a.pokaz else None), wczytaj_branze())
 
     postep("5/5 lista kontrolna i raport")
     D["lista_kontrolna"] = []
@@ -751,6 +755,8 @@ def raport(D):
     if D.get("kampanie_bez_daty"):
         L.append(f"Uwaga: {D['kampanie_bez_daty']} wysłanych kampanii nie ma daty w API — pominięte w zestawieniu.")
     L += [""]
+
+    L += sekcja_branzy(D.get("na_tle_branzy"))
 
     L += ["## Baza kontaktów (stan na dziś)", ""]
     if D["grupy"]:

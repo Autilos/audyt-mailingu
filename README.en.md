@@ -23,6 +23,7 @@ Supports **GetResponse** and **MailerLite**.
 - **List health**: contacts gained and lost during the audit period, signup sources and removal reasons (GetResponse); the state of groups — active, unsubscribed, bounced, spam (MailerLite).
 - **Deliverability** (GetResponse): whether the sender domain is verified and whether there are DKIM or DMARC warnings.
 - **Revenue as seen by GetResponse**, and — if you provide your store's figures — a comparison with them.
+- **Your store compared with your industry**: newsletters per week, emails in the welcome series, double opt-in and the share of newsletters with a discount in the subject line — compared with other Polish stores from the [newsletter comparison](https://marketingkrokpokroku.pl/porownywarka-newsletterow/) (aggregate numbers only, no store names; the data ships with the repository, so it works offline). If your industry has fewer than 5 stores, the comparison uses all stores. Anything the API can't provide is marked "no data" (in the report: „brak danych”).
 
 The result is a report in Polish: the most important problems first, then **recommendations in the order you should do them** (only for what was actually found), then the details. The report can be turned into a PDF: `python3 skills/audyt-getresponse/scripts/raport_pdf.py audyt-getresponse.md` (needs Chrome, Chromium or Edge; without them you get an HTML file to print).
 
@@ -129,7 +130,7 @@ python skills/audyt-getresponse/scripts/raport_pdf.py audyt-getresponse.md
 
 The script connects only to the official GetResponse or MailerLite API. You read the report (`.md` and `.pdf`) yourself. The PDF needs Chrome, Chromium or Edge (without them you get an HTML file to print); the browser runs invisibly in the background and offline. Try it first without a key: add `--pokaz`.
 
-Useful options: 30 days by default, `--dni 90` for a longer period; progress in `<report>.postep.txt`; `--test-polaczenia` checks the key with a single request; comparison with store figures (GetResponse): `--przychod-sklepu 12345 --zamowienia-sklepu 67`. Delete the key in the panel after the audit.
+Useful options: 30 days by default, `--dni 90` for a longer period; progress in `<report>.postep.txt`; `--test-polaczenia` checks the key with a single request; comparison with store figures (GetResponse): `--przychod-sklepu 12345 --zamowienia-sklepu 67`; industry for the comparison with other stores: `--branza Moda` (names in `scripts/porownanie_branzy.json`). Delete the key in the panel after the audit.
 
 Tests: `python3 -m unittest discover -s tests -v`.
 

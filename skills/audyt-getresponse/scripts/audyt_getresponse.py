@@ -34,6 +34,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from seria_powitalna import klasyfikuj, wniosek_serii  # noqa: E402
 from rekomendacje import rekomendacja_serii, uloz, sekcja_dla_ai  # noqa: E402
 from wspolne import Postep, Pamiec, klucz_z_env_albo_pliku, przytnij, maskuj_wszystko, CALOSC, KOD  # noqa: E402
+from porownanie_branzy import porownaj, konto_getresponse, sekcja as sekcja_branzy, wczytaj as wczytaj_branze, BRANZA_POKAZU  # noqa: E402
 
 PRZERWA = 0.3  # s między zapytaniami; limit GR to 80/s, ale w praktyce ~4/s bez 429
 MAX_STRON_ZAMOWIEN = 120  # 120 × 500 zamówień — bezpiecznik dla bardzo dużych sklepów
@@ -89,7 +90,8 @@ _FLAGI = lambda v: [KOD(x) for x in v if isinstance(x, str) and KOD(x)] if isins
 _WORKFLOW = {"workflowId": KOD, "name": True, "status": KOD, "dateStart": KOD,
              "subscriberStatistics": {"completedCount": True, "inProgressCount": True}}
 WZORY_ODPOWIEDZI = [(re.compile(r), w) for r, w in (
-    (r"^/campaigns$", {"campaignId": KOD, "name": True}),
+    # optinTypes: czy lista wymaga potwierdzenia zapisu (kody „single” / „double” dla każdej drogi zapisu)
+    (r"^/campaigns$", {"campaignId": KOD, "name": True, "optinTypes": {"email": KOD, "api": KOD, "import": KOD, "webform": KOD}}),
     (r"^/campaigns/statistics/(list-size|subscriptions|removals)$", CALOSC),
     (r"^/workflow$", _WORKFLOW),
     (r"^/workflow/[A-Za-z0-9]+$", _WORKFLOW),
@@ -460,6 +462,7 @@ def main():
     ap.add_argument("--przychod-sklepu", type=float, default=None, help="opcjonalnie: przychód sklepu w tym samym oknie (brutto, z panelu sklepu) — do porównania z GetResponse")
     ap.add_argument("--zamowienia-sklepu", type=int, default=None, help="opcjonalnie: liczba zamówień sklepu w oknie (bez anulowanych) — do porównania")
     ap.add_argument("--pokaz", action="store_true", help="tryb pokazowy: bez klucza i bez internetu, na zmyślonych danych sklepu z herbatą")
+    ap.add_argument("--branza", default=None, help="branża sklepu do porównania z innymi sklepami (np. Moda, Uroda); bez niej — porównanie ze wszystkimi")
     ap.add_argument("--test-polaczenia", action="store_true", help="tylko sprawdź, czy klucz działa (jedno zapytanie), i zakończ")
     a = ap.parse_args()
 
@@ -490,12 +493,13 @@ def main():
          "sklep_podany": {"przychod": a.przychod_sklepu, "zamowienia": a.zamowienia_sklepu}, "pokaz": a.pokaz}
 
     postep("1/6 listy kontaktów i zdrowie bazy")
-    listy = gr.wszystkie("/campaigns", {"fields": "campaignId,name"})
+    listy = gr.wszystkie("/campaigns", {"fields": "campaignId,name,optinTypes"})
     D["listy"] = []
     for l in listy:
         # liczba kontaktów ze statystyk listy (bez czytania kontaktów)
         d, _ = gr.get("/campaigns/statistics/list-size", {"query[campaignId]": l["campaignId"], "query[groupBy]": "total"})
-        D["listy"].append({"nazwa": l.get("name"), "kontakty": int(suma_pola(d, "totalSubscribers"))})
+        D["listy"].append({"nazwa": l.get("name"), "kontakty": int(suma_pola(d, "totalSubscribers")),
+                           "podwojne": (l.get("optinTypes") or {}).get("webform") if isinstance(l.get("optinTypes"), dict) else None})
     D["listy"].sort(key=lambda x: -x["kontakty"])
     D["zdrowie_bazy"] = zdrowie_bazy(gr, [l["campaignId"] for l in listy], od, dzis)
 
@@ -643,6 +647,7 @@ def main():
     postep("seria powitalna i raport")
     D["seria_powitalna"] = seria(gr, D)
     popraw_powitanie(D)
+    D["na_tle_branzy"] = porownaj(konto_getresponse(D), a.branza or (BRANZA_POKAZU if a.pokaz else None), wczytaj_branze())
     D["zapytan_api"] = gr.zapytan
     D["niedostepne"] = gr.niedostepne
     D["ostrzezenia"] = gr.ostrzezenia
@@ -886,6 +891,8 @@ def raport(D):
     else:
         L.append("Brak wysłanych newsletterów w tym okresie.")
     L += [""]
+
+    L += sekcja_branzy(D.get("na_tle_branzy"))
 
     L += ["## Baza kontaktów", ""]
     if D.get("listy"):

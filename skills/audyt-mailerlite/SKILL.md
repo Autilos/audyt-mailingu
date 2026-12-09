@@ -70,6 +70,10 @@ Jeśli użytkownik nie nazwał systemu wprost (napisał np. „zrób audyt maili
 
 Domyślny okres to **30 dni**; 90 dni tylko na prośbę (`--dni 90`).
 
+**Branża sklepu** (do sekcji „Twój sklep na tle branży”): zanim uruchomisz, ustal branżę — z nazwy sklepu albo domeny, jeśli ją znasz, inaczej zapytaj użytkownika jednym pytaniem. Wybierz jedną z nazw w `scripts/porownanie_branzy.json` (np. Moda, Uroda, Dom, Sport, Podróże, Elektronika) i dodaj `--branza "Moda"`. Gdy branży nie da się ustalić albo nie ma jej w pliku, uruchom bez `--branza` — raport porówna sklep ze wszystkimi sklepami i napisze to wprost. Nie zgaduj branży bez potwierdzenia użytkownika.
+
+Sekcja „Twój sklep na tle branży” porównuje newslettery tygodniowo, maile w serii powitalnej, podwójne potwierdzenie zapisu i rabat w temacie z innymi sklepami (same liczby zbiorcze, bez nazw sklepów). Podwójnego potwierdzenia API MailerLite w danych, które czyta audyt, nie podaje — w raporcie jest „brak danych”; nie dopowiadaj wartości. Omawiaj to jako „jak robią inni”, nie normę, i zawsze z okresem danych.
+
 1. Uruchom skrypt w tle (w Claude Code: Bash z `run_in_background`):
    ```bash
    python3 "${CLAUDE_PLUGIN_ROOT:-.}/skills/audyt-mailerlite/scripts/audyt_mailerlite.py" --raport audyt-mailerlite.md
