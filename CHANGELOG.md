@@ -1,5 +1,15 @@
 # Zmiany
 
+## Niewydane — pliki dla współtwórców
+
+Skill audytu bez zmian, wersja bez zmian. Tylko pliki repozytorium.
+
+- Znaczek wyniku testów („Testy” w GitHub Actions) na górze `README.md` i `README.en.md`, obok gwiazdek.
+- `CONTRIBUTING.md` (po polsku) i `CONTRIBUTING.en.md` (skrót po angielsku): jak uruchomić testy, zakaz pobierania i dodawania danych osobowych, oba README w zgodzie, wpis w `CHANGELOG.md` przy każdej zmianie.
+- Zgłoszenia na GitHubie: nowy formularz „Pomysł na zmianę”, wyłączone puste zgłoszenia, odnośnik do `SECURITY.md` przy problemach z bezpieczeństwem i do strony narzędzia („Zamów audyt”). Formularz „Błąd w audycie” bez zmian.
+- `.github/PULL_REQUEST_TEMPLATE.md`: lista do odhaczenia przed zgłoszeniem zmiany (testy, `CHANGELOG.md`, brak danych osobowych, oba README).
+- `AGENTS.md`: opis repozytorium, testów i zasad prywatności dla asystentów AI; `CLAUDE.md` odsyła do niego.
+
 ## 0.4.0 — 2026-12-09
 
 Nowa sekcja raportu „Twój sklep na tle branży” (GetResponse i MailerLite). Ta wersja niesie też poprawkę cytatu w raporcie PDF (wpis niżej, PR #19).

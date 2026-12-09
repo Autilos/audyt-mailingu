@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Problem z bezpieczeństwem
+    url: https://github.com/Autilos/audyt-mailingu/blob/master/SECURITY.md
+    about: Nie zakładaj publicznego zgłoszenia — tu jest opis, jak zgłosić problem prywatnie.
+  - name: Zamów audyt
+    url: https://marketingkrokpokroku.pl/audyt-mailingu/
+    about: Nie chcesz uruchamiać skryptu samodzielnie? Zamów audyt na stronie narzędzia.

@@ -2,7 +2,7 @@
 
 Polski: [README.md](README.md)
 
-[![GitHub stars](https://img.shields.io/github/stars/Autilos/audyt-mailingu?style=social)](https://github.com/Autilos/audyt-mailingu/stargazers)
+[![GitHub stars](https://img.shields.io/github/stars/Autilos/audyt-mailingu?style=social)](https://github.com/Autilos/audyt-mailingu/stargazers) [![Tests](https://github.com/Autilos/audyt-mailingu/actions/workflows/testy.yml/badge.svg?branch=master)](https://github.com/Autilos/audyt-mailingu/actions/workflows/testy.yml)
 
 A Claude Code skill that checks a store's email marketing in a few minutes and tells you plainly what isn't working.
 
