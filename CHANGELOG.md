@@ -2,7 +2,7 @@
 
 ## Raport PDF: adnotacja pokazowa bez „> ” — 2026-12-01
 
-Wersja bez zmian.
+Wersja bez zmian — zmiana w `raport_pdf.py` trafi do użytkowników z najbliższą wersją wtyczki (0.3.11, PR #20).
 
 - `raport_pdf.py` (w obu skillach): cytat Markdown (`> …`) zamienia się w ramkę, zamiast drukować surowe „> ” przed „Raport pokazowy — dane zmyślone”.
 - `landing/przykladowy-raport-audyt-mailingu.pdf` wygenerowany na nowo (`--pokaz --dni 90`).
