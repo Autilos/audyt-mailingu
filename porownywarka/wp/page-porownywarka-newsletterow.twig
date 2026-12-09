@@ -167,7 +167,7 @@
     <div class="pn-bf-kafle">
       <div><b>{{ bf.maile }}</b><p>maili przyszło {{ bf.dzien_tyg }} {{ bf.dzien_pl }} od {{ bf.sklepy }} z {{ bf.baza }} obserwowanych sklepów.</p></div>
       {% set pz = po.zwykly %}{% set pp = po.przed %}
-      {% if pz.razy %}<div><b>{{ pz.razy }} raza</b><p>tyle więcej maili niż w zwykły dzień połowy listopada ({{ pz.sklepy }} sklepów zapisanych od początku: {{ pz.dzien }} maili wobec typowych {{ pz.mediana }}){% if pp.razy %} i {{ pp.razy }} raza więcej niż w tygodniu przed Black Friday ({{ pp.sklepy }} sklepów: {{ pp.dzien }} wobec {{ pp.mediana }}){% endif %}.</p></div>{% endif %}
+      {% if pz.razy %}<div><b>{{ pz.razy }} raza</b><p>tyle więcej maili niż w zwykły dzień połowy listopada ({{ pz.sklepy }} sklepów zapisanych do {{ pz.zapis_do_pl }}: {{ pz.dzien }} maili wobec typowych {{ pz.mediana }}){% if pp.razy %} i {{ pp.razy }} raza więcej niż w tygodniu przed Black Friday ({{ pp.sklepy }} sklepów: {{ pp.dzien }} wobec {{ pp.mediana }}){% endif %}.</p></div>{% endif %}
       <div><b>{{ bf.szczyt.godzina }}</b><p>o tej godzinie przyszło najwięcej maili ({{ bf.szczyt.maile }}).{% if bf.szczyt_wieczor %} Drugi raz najwięcej przyszło wieczorem, o {{ bf.szczyt_wieczor.godzina }} ({{ bf.szczyt_wieczor.maile }}).{% endif %}</p></div>
       <div><b>{{ bf.wiecej_niz_jeden }} z {{ bf.sklepy }}</b><p>sklepów, które pisały, wysłało tego dnia 2 maile lub więcej (najwięcej {{ bf.max }}). Średnio {{ bf.srednio }} maila na sklep.</p></div>
       <div><b>{{ bf.temat_bf }} z {{ bf.maile }}</b><p>tematów zawiera „Black Friday”, „Black Week” albo „BF”, a {{ bf.temat_emoji }} z {{ bf.maile }} ma emoji.</p></div>

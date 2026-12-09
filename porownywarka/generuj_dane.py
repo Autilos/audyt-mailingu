@@ -313,7 +313,7 @@ def branza_bf(b):
 
 
 def razy(a, b):
-    """Ile razy więcej, jedno miejsce po przecinku: 49 / 7,5 → „6,5”."""
+    """Ile razy więcej, jedno miejsce po przecinku: 14 / 7,5 → „1,9”."""
     return liczba_pl(zaokr(a / b)) if b else None
 
 
