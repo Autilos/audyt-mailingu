@@ -473,9 +473,10 @@ def main():
         from pokaz_gr import PokazGR
         gr = PokazGR()
     else:
-        klucz = klucz_z_env_albo_pliku("GETRESPONSE_API_KEY", a.plik_klucza)
+        klucz = klucz_z_env_albo_pliku("GETRESPONSE_API_KEY", a.plik_klucza, "getresponse.key")
         if not klucz:
-            sys.exit("Brak klucza: nie ma zmiennej GETRESPONSE_API_KEY ani pliku " + a.plik_klucza + ". Klucz: GetResponse → Menu → Integracje i API → API. "
+            sys.exit("Brak klucza: nie ma go w konfiguracji wtyczki (/plugin → Installed → audyt-mailingu → Configure options), "
+                     "w zmiennej GETRESPONSE_API_KEY ani w pliku " + a.plik_klucza + ". Klucz: GetResponse → Menu → Integracje i API → API. "
                      "Chcesz najpierw zobaczyć przykładowy raport bez klucza? Uruchom z --pokaz.")
         gr = GR(klucz, a.api, a.max_domena, Pamiec("getresponse:" + a.api, klucz, wlaczona=not a.bez_pamieci))
     if a.test_polaczenia:
