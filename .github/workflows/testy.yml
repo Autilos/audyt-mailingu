@@ -1,0 +1,31 @@
+name: Testy
+
+# Testy działają bez kluczy API i bez dostępu do GetResponse / MailerLite (atrapy API).
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  testy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.13"]  # najstarsza i nowsza wersja dostępna dla ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: pdftotext (kanarek sprawdza też tekst PDF)
+        run: sudo apt-get update -q && sudo apt-get install -y -q poppler-utils
+      - name: Tylko GET do API GetResponse i MailerLite
+        run: python -m unittest tests.test_tylko_get -v
+      - name: Kanarek — dane osobowe nie wychodzą poza skrypt
+        run: python tests/test_kanarek.py -v
+      - name: Wszystkie testy
+        run: python -m unittest discover -s tests -v

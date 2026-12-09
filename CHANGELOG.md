@@ -1,5 +1,15 @@
 # Zmiany
 
+## 0.3.11 — 2026-12-09
+
+Przygotowanie do zgłoszenia wtyczki do katalogu pluginów Claude Code. Audyt nadal tylko czyta (GET) i nie pobiera danych osobowych; zakres odczytywanych ścieżek API bez zmian.
+
+- Klucz w konfiguracji wtyczki: `userConfig` w `plugin.json` z polami `getresponse_api_key` i `mailerlite_api_key` (`sensitive: true` — wpisywanie ukryte, Claude Code trzyma wartość w bezpiecznym magazynie systemu). Komendy uruchamiane przez Claude nie dostają tych wartości wprost (dokumentacja: trafiają tylko do haków jako `CLAUDE_PLUGIN_OPTION_<KLUCZ>`), więc nowy hak startu sesji `hooks/klucz_z_konfiguracji.py` zapisuje podany klucz do pliku 0600 w katalogu danych wtyczki (kasowanym przy odinstalowaniu), a do środowiska sesji dopisuje tylko ścieżkę katalogu (`AUDYT_MAILINGU_DANE_WTYCZKI`), nigdy klucz. Puste pole = kopia usuwana. Hak niczego nie wypisuje do rozmowy i nie łączy się z siecią.
+- Skrypty szukają klucza w kolejności: konfiguracja wtyczki → zmienna `GETRESPONSE_API_KEY` / `MAILERLITE_API_KEY` → plik `~/.config/audyt-mailingu/<system>.key` (dotychczasowe drogi działają jak wcześniej). SKILL.md obu audytów i `audyt-pomoc`: nowa droga, dozwolone sprawdzenie bez wartości, zakaz czytania kopii klucza. README (PL i EN): opis podania klucza w konfiguracji.
+- `homepage` w `plugin.json`: https://marketingkrokpokroku.pl/audyt-mailingu/
+- GitHub Actions (`.github/workflows/testy.yml`): przy każdym pushu i PR test „tylko GET”, kanarek i wszystkie testy, bez kluczy API.
+- Nowy test `tests/test_tylko_get.py`: kontrola statyczna całego kodu wtyczki (jedyne połączenie to `Request(url, headers=…)` bez treści i bez metody, przez otwieracz bez przekierowań; żadnych innych bibliotek sieciowych), atrapa klienta odrzucająca wszystko poza GET, testy haka i kolejności odczytu klucza. Kanarek sprawdza teraz także, że każde zapytanie pełnego audytu to GET bez treści.
+
 ## Strona /audyt-mailingu/ — 2026-12-01 (nie wdrożone na żywo)
 
 Skill audytu bez zmian, wersja bez zmian. Zmiany tylko w `landing/index.html`; WP 3616 nieruszony.
