@@ -222,8 +222,31 @@ class Pamiec:
         os.replace(tmp, p)
 
 
-def klucz_z_env_albo_pliku(zmienna, plik):
-    """Klucz ze zmiennej środowiskowej, a gdy jej nie ma — z pliku (zapisanego przez użytkownika komendą read -rs)."""
+# Katalog danych wtyczki, do którego hak startu sesji (hooks/klucz_z_konfiguracji.py) kopiuje klucz z konfiguracji
+# wtyczki Claude Code (userConfig, pole „sensitive”). Komendy uruchamiane przez Claude nie dostają wartości
+# konfiguracji wprost, więc hak zapisuje je do pliku 0600 i podaje tylko ŚCIEŻKĘ katalogu (bez klucza) w tej zmiennej.
+ZMIENNA_KATALOGU_WTYCZKI = "AUDYT_MAILINGU_DANE_WTYCZKI"
+
+
+def klucz_z_konfiguracji_wtyczki(nazwa_pliku):
+    """Klucz podany w konfiguracji wtyczki (plik zapisany przez hak startu sesji) albo None."""
+    katalog = os.environ.get(ZMIENNA_KATALOGU_WTYCZKI)
+    if not katalog or not nazwa_pliku:
+        return None
+    plik = os.path.join(katalog, nazwa_pliku)
+    if not os.path.isfile(plik):
+        return None
+    with open(plik, encoding="utf-8", errors="replace") as f:
+        tresc = f.read()
+    return czysty_klucz(tresc) if tresc.strip() else None
+
+
+def klucz_z_env_albo_pliku(zmienna, plik, plik_konfiguracji=None):
+    """Klucz w kolejności: konfiguracja wtyczki Claude Code (gdy podano nazwę jej pliku), zmienna środowiskowa,
+    plik zapisany przez użytkownika komendą read -rs."""
+    k = klucz_z_konfiguracji_wtyczki(plik_konfiguracji)
+    if k:
+        return k
     k = os.environ.get(zmienna)
     if k and k.strip():
         return czysty_klucz(k)

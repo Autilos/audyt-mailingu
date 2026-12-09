@@ -388,9 +388,10 @@ def main():
         from pokaz_ml import PokazML
         ml = PokazML()
     else:
-        klucz = klucz_z_env_albo_pliku("MAILERLITE_API_KEY", a.plik_klucza)
+        klucz = klucz_z_env_albo_pliku("MAILERLITE_API_KEY", a.plik_klucza, "mailerlite.key")
         if not klucz:
-            sys.exit("Brak tokena: nie ma zmiennej MAILERLITE_API_KEY ani pliku " + a.plik_klucza + ". Token: MailerLite → Integracje → MailerLite API → Wygeneruj nowy token. "
+            sys.exit("Brak tokena: nie ma go w konfiguracji wtyczki (/plugin → Installed → audyt-mailingu → Configure options), "
+                     "w zmiennej MAILERLITE_API_KEY ani w pliku " + a.plik_klucza + ". Token: MailerLite → Integracje → MailerLite API → Wygeneruj nowy token. "
                      "Chcesz najpierw zobaczyć przykładowy raport bez tokena? Uruchom z --pokaz.")
         ml = ML(klucz, Pamiec("mailerlite", klucz, wlaczona=not a.bez_pamieci))
         if a.test_polaczenia:
