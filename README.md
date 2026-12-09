@@ -2,7 +2,7 @@
 
 English: [README.en.md](README.en.md)
 
-[![Gwiazdki na GitHubie](https://img.shields.io/github/stars/Autilos/audyt-mailingu?style=social)](https://github.com/Autilos/audyt-mailingu/stargazers)
+[![Gwiazdki na GitHubie](https://img.shields.io/github/stars/Autilos/audyt-mailingu?style=social)](https://github.com/Autilos/audyt-mailingu/stargazers) [![Testy](https://github.com/Autilos/audyt-mailingu/actions/workflows/testy.yml/badge.svg?branch=master)](https://github.com/Autilos/audyt-mailingu/actions/workflows/testy.yml)
 
 Skill do Claude Code, który w kilka minut sprawdza e-mail marketing Twojego sklepu i mówi wprost, co nie działa.
 
