@@ -506,11 +506,23 @@ def policz(maile, klas, sklepy, systemy, potwierdzenia, teraz=None):
     }
 
 
+def bez_nazw(wynik):
+    """Usuwa nazwy sklepów z wyniku (plik leży publicznie w wp-content/uploads). Zostają same liczby."""
+    for b in wynik.get("branze", []):
+        b["przyklady"] = []
+        b["najczesciej"] = [{k: v for k, v in n.items() if k != "nazwa"} for n in b.get("najczesciej", [])]
+    if wynik.get("podwojne"):
+        wynik["podwojne"]["przyklady_zachety"] = []
+    return wynik
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("--zrodlo", default=os.path.expanduser("~/Obsidian/Zasoby/Newslettery-obserwacja"))
     p.add_argument("--wyjscie", default="dane-porownywarka.json")
     p.add_argument("--historia", help="plik historii pomiarów (JSON); podany = dopisz dzisiejszy pomiar i pokaż zmianę")
+    p.add_argument("--z-nazwami", action="store_true",
+                   help="zostaw nazwy sklepów w pliku (tylko do użytku lokalnego, nie wgrywaj na serwer)")
     a = p.parse_args(argv)
     maile, klas, sklepy = wczytaj(a.zrodlo)
     systemy, raport = systemy_z_monitora(a.zrodlo)
@@ -519,6 +531,8 @@ def main(argv=None):
     wynik["zrodlo_systemow"] = raport
     if a.historia:
         wynik["podwojne"]["poprzedni"] = historia(a.historia, wynik, wynik["wygenerowano"][:10])
+    if not a.z_nazwami:
+        bez_nazw(wynik)
     with open(a.wyjscie, "w", encoding="utf-8") as f:
         json.dump(wynik, f, ensure_ascii=False, indent=1)
     l = wynik["liczby"]
