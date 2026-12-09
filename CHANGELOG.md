@@ -1,5 +1,15 @@
 # Zmiany
 
+## Strona /audyt-mailingu/ — 2026-12-01 (nie wdrożone na żywo)
+
+Skill audytu bez zmian, wersja bez zmian. Zmiany tylko w `landing/index.html`; WP 3616 nieruszony.
+
+- Kalkulator „Ile sprzedaży zostawiasz na stole?”: przychód sklepu, obecny udział maili i suwak celu; wynik = przychód × różnica udziałów w zł/mies. Liczy w przeglądarce, nic nie wysyła. Punkty orientacyjne 12% / 27% / 30% z jawnymi źródłami (blog Klaviyo 9.12.2025, raport Klaviyo za IV kw. 2016) i zastrzeżeniem, że to nie prognoza.
+- Dwie ścieżki: „Zamów audyt” (formularz „10 audytów za opinię”) wysoko na stronie, „Zrób sam w Claude Code” przy instrukcji. Formularz używa istniejącego mechanizmu WP (`admin-ajax.php`, `action=mkpk_kontakt`, reCAPTCHA v3, Flamingo + mail tylko na wnowak@autilo.eu), `potrzeba=audyt-mailingu`, `zrodlo=audyt-10-za-opinie`.
+- Przykładowy raport PDF (`landing/przykladowy-raport-audyt-mailingu.pdf`, tryb `--pokaz`, sklep z herbatą, dane zmyślone) z linkami „Pobierz przykładowy raport”.
+- Sekcja „Co znajduję w kontach sklepów”: 6 liczb z audytów i wdrożeń bez nazw sklepów (do zatwierdzenia).
+- Zdarzenia GA4: `kalkulator_uzyty` (tylko cel w %), `pdf_pobrany`, `formularz_wyslany` (po sukcesie serwera), `zrob_sam_klik`.
+
 ## Porównywarka: blok „Black Friday w skrzynce” — 2026-11-30
 
 Skill audytu bez zmian, wersja bez zmian.
