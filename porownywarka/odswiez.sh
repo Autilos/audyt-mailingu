@@ -2,7 +2,7 @@
 # Odświeżenie liczb porównywarki newsletterów — bez interakcji (do automatu raz dziennie).
 # 1) generuje JSON z aktualnych danych obserwacji (podwójne potwierdzenie liczy monitor.py z katalogu danych),
 # 2) wgrywa go na serwer WP i czyści cache strony,
-# 3) sprawdza żywą stronę bez logowania (HTTP 200 + liczba z pliku na stronie),
+# 3) sprawdza żywą stronę bez logowania (HTTP 200 + liczby z pliku na stronie, też blok Black Friday),
 # 4) dopiero wtedy zapisuje pomiar do historii i linijkę do dziennika odświeżeń.
 # Wymaga zmiennych (nie trzymamy ich w publicznym repo; mogą być w ~/.config/mkpk-porownywarka.env):
 #   MKPK_SSH      alias hosta SSH z WordPressem MKpK
@@ -43,6 +43,11 @@ KOD=$(curl -s -o "$TMP/strona.html" -w '%{http_code}' "$URL")
 if [ "$KOD" != "200" ]; then echo "BŁĄD: strona zwróciła HTTP $KOD" >&2; exit 2; fi
 if ! grep -q "<b>$PROC</b>" "$TMP/strona.html" || ! grep -q "sklepów (${XZY})" "$TMP/strona.html"; then
   echo "BŁĄD: na stronie nie ma liczb z pliku ($PROC, $XZY) — sprawdź cache i szablon." >&2; exit 3
+fi
+# Blok „Black Friday w skrzynce”: jeśli plik go ma, na stronie musi być sekcja z tą samą liczbą maili.
+BF=$(python3 -I -c 'import json,sys; b=json.load(open(sys.argv[1])).get("black_friday"); print("%d|%d" % (b["maile"], b["baza"]) if b else "")' "$TMP/dane.json")
+if [ -n "$BF" ] && { ! grep -q 'id="black-friday"' "$TMP/strona.html" || ! grep -q "<b>${BF%%|*}</b>" "$TMP/strona.html" || ! grep -q "Liczę ${BF#*|} sklepów zapisanych przed" "$TMP/strona.html"; }; then
+  echo "BŁĄD: na stronie nie ma bloku Black Friday z liczbami z pliku ($BF) — sprawdź szablon." >&2; exit 3
 fi
 
 cp "$TMP/pomiary.json" "$HISTORIA"

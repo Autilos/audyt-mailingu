@@ -2,7 +2,7 @@
 
 ## 0.4.0 — 2026-12-09
 
-Nowa sekcja raportu „Twój sklep na tle branży” (GetResponse i MailerLite). Wchodzi po 0.3.11 (klucz w konfiguracji wtyczki, PR #20) i po poprawce cytatu w PDF (PR #19).
+Nowa sekcja raportu „Twój sklep na tle branży” (GetResponse i MailerLite). Ta wersja niesie też poprawkę cytatu w raporcie PDF (wpis niżej, PR #19).
 
 - Cztery liczby konta na tle innych polskich sklepów z porównywarki newsletterów: newsletterów tygodniowo, maili w serii powitalnej, podwójne potwierdzenie zapisu (tak/nie i odsetek sklepów), odsetek newsletterów z rabatem w temacie. Same liczby zbiorcze i liczba sklepów — bez nazw sklepów. Definicje: `docs/CONCEPTS.md`, „Twój sklep na tle branży”.
 - Branża: nowy parametr `--branza` (Claude ustala ją z nazwy sklepu albo domeny i potwierdza z użytkownikiem). Bez branży, z nieznaną albo z mniej niż 5 sklepami w branży — porównanie ze wszystkimi sklepami, napisane wprost w raporcie.
@@ -12,15 +12,41 @@ Nowa sekcja raportu „Twój sklep na tle branży” (GetResponse i MailerLite).
 - Przed oddaniem liczby i definicje sprawdził niezależny agent (własny przelicznik z surowych danych: liczby zgodne). Po jego uwagach: do newsletterów innych sklepów nie wchodzą maile typu „inne” (automaty), „rabat w temacie” nie łapie samych cen, a łapie PLN, voucher, „1+1”, „taniej”; seria powitalna konta tylko do 14. dnia; kampanie MailerLite bez daty = „brak danych”; nazwy sklepów dopasowane tylko dokładnie; bez liczby sklepów w małej branży w raporcie.
 - Testy: `tests/test_v040.py` (definicje metryk, okres i baza, mała branża, „brak danych”, kanarek danych porównawczych: żadna nazwa sklepu, domena, temat ani adres nie trafia do pliku z danymi ani do raportu), atrapa `optinTypes` w teście kanarek.
 
-## Strona /audyt-mailingu/ — 2026-12-01 (nie wdrożone na żywo)
+## Raport PDF: adnotacja pokazowa bez „> ” — 2026-12-01
 
-Skill audytu bez zmian, wersja bez zmian. Zmiany tylko w `landing/index.html`; WP 3616 nieruszony.
+Wersja bez zmian — zmiana w `raport_pdf.py` trafi do użytkowników z najbliższą wersją wtyczki (0.4.0).
+
+- `raport_pdf.py` (w obu skillach): cytat Markdown (`> …`) zamienia się w ramkę, zamiast drukować surowe „> ” przed „Raport pokazowy — dane zmyślone”.
+- `landing/przykladowy-raport-audyt-mailingu.pdf` wygenerowany na nowo (`--pokaz --dni 90`).
+- Test `tests/test_raport_pdf_cytat.py`: cytat w HTML i identyczność `raport_pdf.py` w obu skillach.
+
+## 0.3.11 — 2026-12-09
+
+Przygotowanie do zgłoszenia wtyczki do katalogu pluginów Claude Code. Audyt nadal tylko czyta (GET) i nie pobiera danych osobowych; zakres odczytywanych ścieżek API bez zmian.
+
+- Klucz w konfiguracji wtyczki: `userConfig` w `plugin.json` z polami `getresponse_api_key` i `mailerlite_api_key` (`sensitive: true` — wpisywanie ukryte, Claude Code trzyma wartość w bezpiecznym magazynie systemu). Komendy uruchamiane przez Claude nie dostają tych wartości wprost (dokumentacja: trafiają tylko do haków jako `CLAUDE_PLUGIN_OPTION_<KLUCZ>`), więc nowy hak startu sesji `hooks/klucz_z_konfiguracji.py` zapisuje podany klucz do pliku 0600 w katalogu danych wtyczki (kasowanym przy odinstalowaniu), a do środowiska sesji dopisuje tylko ścieżkę katalogu (`AUDYT_MAILINGU_DANE_WTYCZKI`), nigdy klucz. Puste pole = kopia usuwana. Hak niczego nie wypisuje do rozmowy i nie łączy się z siecią.
+- Skrypty szukają klucza w kolejności: konfiguracja wtyczki → zmienna `GETRESPONSE_API_KEY` / `MAILERLITE_API_KEY` → plik `~/.config/audyt-mailingu/<system>.key` (dotychczasowe drogi działają jak wcześniej). SKILL.md obu audytów i `audyt-pomoc`: nowa droga, dozwolone sprawdzenie bez wartości, zakaz czytania kopii klucza. README (PL i EN): opis podania klucza w konfiguracji.
+- `homepage` w `plugin.json`: https://marketingkrokpokroku.pl/audyt-mailingu/
+- GitHub Actions (`.github/workflows/testy.yml`): przy każdym pushu i PR test „tylko GET”, kanarek i wszystkie testy, bez kluczy API.
+- Nowy test `tests/test_tylko_get.py`: kontrola statyczna całego kodu wtyczki (jedyne połączenie to `Request(url, headers=…)` bez treści i bez metody, przez otwieracz bez przekierowań; żadnych innych bibliotek sieciowych), atrapa klienta odrzucająca wszystko poza GET, testy haka i kolejności odczytu klucza. Kanarek sprawdza teraz także, że każde zapytanie pełnego audytu to GET bez treści.
+
+## Strona /audyt-mailingu/ — 2026-12-01 (wdrożone na żywo 01.12, WP 3616)
+
+Skill audytu bez zmian, wersja bez zmian. Zmiany w `landing/index.html`, na żywo w treści strony 3616 i w szablonie `page-audyt-mailingu.twig`; PDF w mediach WP. Przycisk „Zrób audyt za mnie” zastąpiony przez „Zamów audyt”.
 
 - Kalkulator „Ile sprzedaży zostawiasz na stole?”: przychód sklepu, obecny udział maili i suwak celu; wynik = przychód × różnica udziałów w zł/mies. Liczy w przeglądarce, nic nie wysyła. Punkty orientacyjne 12% / 27% / 30% z jawnymi źródłami (blog Klaviyo 9.12.2025, raport Klaviyo za IV kw. 2016) i zastrzeżeniem, że to nie prognoza.
 - Dwie ścieżki: „Zamów audyt” (formularz „10 audytów za opinię”) wysoko na stronie, „Zrób sam w Claude Code” przy instrukcji. Formularz używa istniejącego mechanizmu WP (`admin-ajax.php`, `action=mkpk_kontakt`, reCAPTCHA v3, Flamingo + mail tylko na wnowak@autilo.eu), `potrzeba=audyt-mailingu`, `zrodlo=audyt-10-za-opinie`.
 - Przykładowy raport PDF (`landing/przykladowy-raport-audyt-mailingu.pdf`, tryb `--pokaz`, sklep z herbatą, dane zmyślone) z linkami „Pobierz przykładowy raport”.
 - Sekcja „Co znajduję w kontach sklepów”: 6 liczb z audytów i wdrożeń bez nazw sklepów (do zatwierdzenia).
 - Zdarzenia GA4: `kalkulator_uzyty` (tylko cel w %), `pdf_pobrany`, `formularz_wyslany` (po sukcesie serwera), `zrob_sam_klik`.
+
+## Porównywarka: blok „Black Friday w skrzynce” — 2026-11-30
+
+Skill audytu bez zmian, wersja bez zmian.
+
+- `generuj_dane.py`: nowy klucz `black_friday` w JSON-ie (funkcja `black_friday()`): maile z piątku 27.11 od sklepów zapisanych przed tym dniem (bez potwierdzeń zapisu, ten sam mail raz), szczyt godzinowy rano i od 15:00, sklepy z 2+ mailami, „Black…”/„BF” i emoji w tematach, najczęstszy i najwyższy rabat w temacie, 4 branże (warianty urody i mody łączone), porównanie z medianą dni 13–18.11 (na sklepach zapisanych do 12.11) i 21–26.11 (zapisanych do 20.11) — każde okno tylko na sklepach zapisanych przed jego pierwszym dniem, bez powitań, weekend 28–29.11 i 2–3 zdania wniosku. Same liczby — bez nazw sklepów i tematów.
+- Szablon: sekcja `#black-friday` pod nagłówkiem strony (6 kafelków, branże, weekend, wnioski, podpis z metodą). Brak klucza w pliku = sekcji nie ma.
+- `odswiez.sh`: jeśli plik ma blok, sprawdza go też na żywej stronie (sekcja, liczba maili, liczba sklepów w podpisie).
 
 ## 0.3.10 — 2026-11-26
 

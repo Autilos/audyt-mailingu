@@ -57,11 +57,11 @@ Nie chcesz, żeby cokolwiek z Twojego konta trafiło do AI? Uruchom skrypt sam w
 - **Klucz daje pełny dostęp do konta.** GetResponse i MailerLite nie mają w panelu kluczy „tylko do odczytu” — każdy klucz pozwala na wszystko, co Ty. „Tylko odczyt” dotyczy skryptu audytu, nie klucza. Dlatego:
   - utwórz **osobny klucz tylko do audytu** (np. nazwij go „audyt”) — GetResponse: Menu → Integracje i API → API; MailerLite: Integracje → MailerLite API → Wygeneruj nowy token (tu możesz też ograniczyć token do swojego adresu IP),
   - w GetResponse najbezpieczniej: utwórz w panelu **osobnego użytkownika z ograniczonym dostępem** ([zarządzanie zespołem](https://www.getresponse.pl/pomoc/zarzadzanie-zespolem)) i wygeneruj klucz z jego konta — taki klucz może tylko to, co ten użytkownik. GetResponse nie oferuje kluczy tylko do odczytu, a skrypt audytu i tak wysyła wyłącznie zapytania odczytu (GET),
-  - **usuń go zaraz po audycie** w tym samym miejscu, a z komputera usuń plik: `rm ~/.config/audyt-mailingu/*.key`,
+  - **usuń go zaraz po audycie** w tym samym miejscu, a z komputera usuń plik: `rm ~/.config/audyt-mailingu/*.key` (albo wyczyść pole w konfiguracji wtyczki: `/plugin` → Installed → audyt-mailingu → Configure options),
   - nigdy nie wklejaj klucza do czatu.
 - **Klucz idzie tylko do GetResponse albo MailerLite.** Skrypt wysyła go wyłącznie do oficjalnego adresu API, szyfrowanym połączeniem. Inne adresy i przekierowania są odrzucane, a klucz nie trafia do raportu ani do komunikatów o błędach. Jeśli masz ustawione proxy w zmiennych środowiskowych (`HTTPS_PROXY`), połączenie idzie przez nie, nadal szyfrowane.
 - **Wyniki zostają na Twoim dysku.** Raport to plik `audyt-*.md` (i PDF) w bieżącym katalogu. W Claude Code jego treść (nazwy automatów, list, tematy maili, liczby) trafia do rozmowy, tak jak każdy plik, który Claude czyta — dlatego raport nie zawiera danych klientów. PDF powstaje bez pobierania czegokolwiek z internetu.
-- **Czego nie da się wykluczyć technicznie:** klucz z pełnym dostępem leży w zmiennej środowiskowej albo pliku na Twoim komputerze, więc każdy program, który tam uruchomisz (także asystent AI z innymi poleceniami), technicznie mógłby go odczytać. Skill zabrania tego Claude, ale najpewniejszą ochroną jest osobny klucz usunięty zaraz po audycie.
+- **Czego nie da się wykluczyć technicznie:** klucz z pełnym dostępem leży w zmiennej środowiskowej albo pliku na Twoim komputerze (także klucz z konfiguracji wtyczki: na czas używania wtyczka trzyma jego kopię w pliku dostępnym tylko dla Ciebie), więc każdy program, który tam uruchomisz (także asystent AI z innymi poleceniami), technicznie mógłby go odczytać. Skill zabrania tego Claude, ale najpewniejszą ochroną jest osobny klucz usunięty zaraz po audycie.
 - Pełny przegląd, co sprawdziliśmy: [docs/BEZPIECZENSTWO-przeglad.md](docs/BEZPIECZENSTWO-przeglad.md). Zgłaszanie problemów: [SECURITY.md](SECURITY.md).
 
 ### Jak samemu sprawdzić
@@ -86,13 +86,17 @@ Na końcu test wypisuje, w których polach może przejść imię i nazwisko: tyl
 
 2. Napisz: **„zrób audyt mailingu”** — skill poprowadzi krok po kroku: który system, skąd wziąć klucz, jak go zapisać bez wklejania do czatu i **bez zamykania Claude Code**, test połączenia, przebieg i przypomnienie o usunięciu klucza.
 
-**Klucz bez zamykania Claude Code:** otwórz drugie okno albo kartę terminala i wklej (Mac / Linux):
+**Klucz w konfiguracji wtyczki (najprościej):** przy instalacji (włączaniu) wtyczki Claude Code pyta o „Klucz API GetResponse” i „Token API MailerLite” — wpisz ten, którego używasz, drugie pole zostaw puste. Wpisywany klucz jest ukryty, a Claude Code trzyma go w bezpiecznym magazynie systemu, nie w pliku ustawień. Zmienisz go albo usuniesz w `/plugin` → Installed → audyt-mailingu → Configure options; zmiana działa od następnej sesji. Komendy, które uruchamia Claude, nie dostają wartości konfiguracji wprost, dlatego przy starcie sesji wtyczka kopiuje klucz do pliku dostępnego tylko dla Ciebie w swoim katalogu danych (`~/.claude/plugins/data/…`, kasowany razem z wtyczką), a skrypt czyta go stamtąd. Klucz nie trafia do rozmowy ani do zmiennych środowiskowych. Gdy wyczyścisz pole, przy następnym starcie sesji ta kopia też znika.
+
+**Klucz bez zamykania Claude Code (zamiast konfiguracji):** otwórz drugie okno albo kartę terminala i wklej (Mac / Linux):
 
 ```bash
 mkdir -p ~/.config/audyt-mailingu && (umask 077; read -rs K && printf %s "$K" > ~/.config/audyt-mailingu/getresponse.key && echo "Klucz zapisany (${#K} znaków)"; unset K)
 ```
 
 Wklej klucz (nic się nie wyświetli) i naciśnij Enter — zobaczysz „Klucz zapisany (N znaków)”. Wróć do Claude Code i napisz „gotowe”. Dla MailerLite plik nazywa się `mailerlite.key`. Po audycie usuń plik: `rm ~/.config/audyt-mailingu/getresponse.key`.
+
+Skrypt szuka klucza w tej kolejności: konfiguracja wtyczki, zmienna `GETRESPONSE_API_KEY` / `MAILERLITE_API_KEY`, plik w `~/.config/audyt-mailingu/`.
 
 **Duże konto?** Audyt domyślnie obejmuje 30 dni (90 na prośbę), działa w tle i pokazuje postęp (plik `audyt-getresponse.postep.txt`). Jeśli zostanie przerwany, uruchomiony ponownie nie zaczyna od zera — pamięta pobrane odpowiedzi API przez 12 godzin (w katalogu tymczasowym, bez danych osobowych).
 

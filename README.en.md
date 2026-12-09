@@ -88,13 +88,17 @@ At the end the test lists the fields where a first and last name can still pass 
 
 2. Type **„zrób audyt mailingu”** ("run an email audit") — the skill walks you through it step by step: which platform, where to get the key, how to save it without pasting it into the chat and **without closing Claude Code**, a connection test, the run itself, and a reminder to delete the key.
 
-**Saving the key without closing Claude Code:** open a second terminal window or tab and paste (Mac / Linux):
+**Key in the plugin configuration (simplest):** when the plugin is installed (enabled), Claude Code asks for „Klucz API GetResponse” (GetResponse API key) and „Token API MailerLite” (MailerLite API token) — fill in the one you use and leave the other empty. The key is masked while you type, and Claude Code keeps it in the system's secure credential store, not in the settings file. Change or remove it in `/plugin` → Installed → audyt-mailingu → Configure options; changes apply from the next session. Commands that Claude runs don't receive configuration values directly, so at session start the plugin copies the key into an owner-only file in its data directory (`~/.claude/plugins/data/…`, deleted together with the plugin), and the script reads it from there. The key doesn't go into the chat or into environment variables. Once you clear the field, that copy is removed at the next session start.
+
+**Saving the key without closing Claude Code (instead of the configuration):** open a second terminal window or tab and paste (Mac / Linux):
 
 ```bash
 mkdir -p ~/.config/audyt-mailingu && (umask 077; read -rs K && printf %s "$K" > ~/.config/audyt-mailingu/getresponse.key && echo "Klucz zapisany (${#K} znaków)"; unset K)
 ```
 
 Paste the key (nothing will be displayed) and press Enter — you'll see „Klucz zapisany (N znaków)” ("Key saved (N characters)"). Go back to Claude Code and type „gotowe” ("done"). For MailerLite the file is called `mailerlite.key`. After the audit, delete the file: `rm ~/.config/audyt-mailingu/getresponse.key`.
+
+The script looks for the key in this order: plugin configuration, the `GETRESPONSE_API_KEY` / `MAILERLITE_API_KEY` variable, the file in `~/.config/audyt-mailingu/`.
 
 **Large account?** By default the audit covers 30 days (90 on request), runs in the background and shows progress (the `audyt-getresponse.postep.txt` file). If it gets interrupted, a rerun doesn't start from scratch — it remembers the API responses it already fetched for 12 hours (in a temporary directory, without personal data).
 
