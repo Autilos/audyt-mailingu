@@ -1,8 +1,8 @@
 # Zmiany
 
-## 0.4.0 — 2026-12-01
+## 0.4.0 — 2026-12-09
 
-Nowa sekcja raportu „Twój sklep na tle branży” (GetResponse i MailerLite).
+Nowa sekcja raportu „Twój sklep na tle branży” (GetResponse i MailerLite). Wchodzi po 0.3.11 (klucz w konfiguracji wtyczki, PR #20) i po poprawce cytatu w PDF (PR #19).
 
 - Cztery liczby konta na tle innych polskich sklepów z porównywarki newsletterów: newsletterów tygodniowo, maili w serii powitalnej, podwójne potwierdzenie zapisu (tak/nie i odsetek sklepów), odsetek newsletterów z rabatem w temacie. Same liczby zbiorcze i liczba sklepów — bez nazw sklepów. Definicje: `docs/CONCEPTS.md`, „Twój sklep na tle branży”.
 - Branża: nowy parametr `--branza` (Claude ustala ją z nazwy sklepu albo domeny i potwierdza z użytkownikiem). Bez branży, z nieznaną albo z mniej niż 5 sklepami w branży — porównanie ze wszystkimi sklepami, napisane wprost w raporcie.
