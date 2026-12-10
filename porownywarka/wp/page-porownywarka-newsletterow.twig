@@ -1,5 +1,5 @@
 {% extends "templates/usluga.twig" %}
-{# Porównywarka newsletterów sklepów (repo Autilos/audyt-mailingu, porownywarka/wp/). 26.11.2026, v3 (+ podwójne potwierdzenie zapisu); 30.11.2026 + blok „Black Friday w skrzynce” (d.black_friday)
+{# Porównywarka newsletterów sklepów (repo Autilos/audyt-mailingu, porownywarka/wp/). 26.11.2026, v3 (+ podwójne potwierdzenie zapisu); 30.11.2026 + blok „Black Friday w skrzynce” (d.black_friday); 10.12.2026 + dwa przyciski do darmowego audytu (#audyt-od-srodka, zrodlo=porownywarka-gora/-srodek)
    Wszystkie liczby z jednego pliku: function('mkpk_porownywarka_dane') = uploads/mkpk-porownywarka/dane.json
    (generuje porownywarka/generuj_dane.py). Style zawężone do .usl .pn. Formularz: mu-plugins/mkpk-porownywarka.php. #}
 {% block custom_head %}
@@ -89,6 +89,8 @@
 .usl .pn .pn-sciezka{border:1px solid var(--zloto);border-radius:14px;padding:22px 18px;background:linear-gradient(180deg,var(--karta),var(--tlo2))}
 .usl .pn .pn-sciezka .pn-etyk{display:inline-block;font-family:var(--mono);font-size:.68rem;letter-spacing:.16em;text-transform:uppercase;background:var(--czerw);color:#fff;padding:3px 8px;border-radius:3px;margin-bottom:10px}
 .usl .pn .pn-sciezka h3{margin:0 0 8px;font-size:1.25rem}
+.usl .pn .pn-cta-linia{margin:18px 0 0;max-width:760px}
+.usl .pn .pn-cta-linia .u-cta{margin:10px 0 0}
 .usl .pn form{display:grid;gap:14px;margin-top:16px}
 .usl .pn form label{display:grid;gap:5px;font-size:.85rem;color:var(--zloto);font-weight:600}
 .usl .pn form input[type=text],.usl .pn form input[type=email],.usl .pn form select{width:100%;padding:12px 13px;border-radius:8px;border:1px solid rgba(215,187,121,.55);background:#140002;color:#fff;font-size:16px;line-height:1.4;font-family:inherit}
@@ -154,6 +156,7 @@
     <div class="u-kicker">Porównywarka newsletterów · {{ o.od_pl }}–{{ o.do_pl }}</div>
     <h1>Jak mailują polskie sklepy?</h1>
     <p class="u-lead">Zapisałem się do newsletterów {{ l.sklepy_zapisane }} polskich sklepów i liczę każdy mail: przez {{ o.dni }} dni przyszło {{ l.maile }} maili od {{ l.sklepy_wysylajace }} sklepów.</p>
+    <p class="pn-cta-linia">🛠️ Chcesz zobaczyć to samo w swoim sklepie? Darmowy audyt mailingu dla GetResponse i MailerLite. <a class="u-cta" href="/audyt-mailingu/?zrodlo=porownywarka-gora">Sprawdź swój mailing</a></p>
     <p class="pn-uwaga"><b>W tym czasie był Black Week</b>, więc maili z rabatami jest więcej niż w spokojnym miesiącu.</p>
     <a class="pn-btn2" href="#dodaj">Dodaj swój sklep do porównania</a>
   </section>
@@ -184,6 +187,13 @@
     <p class="pn-drobne">Liczę {{ bf.baza }} sklepów zapisanych przed {{ bf.dzien_pl }}, jedna skrzynka testowa, maile z {{ bf.dzien_pl }}, czas polski. Bez maili z prośbą o potwierdzenie zapisu, ten sam mail liczę raz. Porównanie z innymi dniami liczę bez maili powitalnych, za każdym razem na tych samych sklepach w obu dniach: z połową listopada ({{ pz.od_pl }}–{{ pz.do_pl }}) na {{ pz.sklepy }} sklepach zapisanych do {{ pz.zapis_do_pl }}, z tygodniem przed ({{ pp.od_pl }}–{{ pp.do_pl }}) na {{ pp.sklepy }} sklepach zapisanych do {{ pp.zapis_do_pl }}; typowy dzień to wartość środkowa z tych dni.</p>
   </section>
   {% endif %}
+
+  <section id="audyt-od-srodka">
+    <div class="pn-sciezka">
+      <p>Z zewnątrz widzę tylko to, co przychodzi do skrzynki. Darmowy skill sprawdzi Twoje konto od środka: serię powitalną, automaty, przez które nikt nie przechodzi, i jak często wysyłasz. Tylko odczyt.</p>
+      <p><a class="u-cta" href="/audyt-mailingu/?zrodlo=porownywarka-srodek">Zrób darmowy audyt</a></p>
+    </div>
+  </section>
 
   <section id="branze">
     <div class="u-kicker">Porównanie branż</div>
