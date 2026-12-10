@@ -1,5 +1,11 @@
 # Zmiany
 
+## Porównywarka: dwa przyciski do darmowego audytu — 2026-12-10
+
+Skill audytu bez zmian, wersja bez zmian. Tylko szablon strony porównywarki.
+
+- `porownywarka/wp/page-porownywarka-newsletterow.twig`: linijka z przyciskiem „Sprawdź swój mailing” pod zdaniem wstępu (link `/audyt-mailingu/?zrodlo=porownywarka-gora`) i ramka z przyciskiem „Zrób darmowy audyt” między blokiem „Black Friday w skrzynce” a tabelą branż (`#audyt-od-srodka`, link `/audyt-mailingu/?zrodlo=porownywarka-srodek`). Te same style co dolna ramka „Pełny audyt mailingu”, która zostaje bez zmian. Ramka nie zależy od bloku Black Friday — jest na stronie także bez niego.
+
 ## Niewydane — pliki dla współtwórców
 
 Skill audytu bez zmian, wersja bez zmian. Tylko pliki repozytorium.
