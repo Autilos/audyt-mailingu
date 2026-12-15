@@ -8,7 +8,8 @@ nie trafia do pliku, a branża z mniej niż MIN_PROBA sklepami — wcale (plik j
 przy wydaniu wersji skilla, nie codziennie: kolejne wersje różniące się jednym sklepem łatwiej porównać.
 
 Okno i baza (lekcja z porównania „6,5× vs 1,9×”: sklepy zapisane w trakcie okna zawyżały i zaniżały liczby):
-  okno = ostatnie --okno dni danych (domyślnie 10), baza = sklepy ZAPISANE PRZED pierwszym dniem okna,
+  okno = --od … --do (jawne daty, obie włącznie) albo ostatnie --okno dni danych (domyślnie 10);
+  baza = sklepy ZAPISANE PRZED pierwszym dniem okna,
   które przysłały choć jeden mail. Każdy sklep z bazy jest obserwowany przez całe okno, a jego seria powitalna
   zdążyła przyjść, zanim okno się zaczęło.
 
@@ -20,8 +21,11 @@ Metryki (definicje w docs/CONCEPTS.md, „Twój sklep na tle branży”):
   rabat_w_temacie      — odsetek zwykłych newsletterów sklepu w oknie z rabatem w temacie (porownanie_branzy.rabat_w_temacie);
                           mediana sklepów z bazy, które wysłały w oknie co najmniej MIN_NEWSLETTEROW_RABAT newsletterów
 
+Przy odświeżaniu wybieraj okno ręcznie: pełne tygodnie (każdy dzień tygodnia tyle samo razy), bez Black Weeku
+i z dniami, które skan zebrał w całości (ostatni dzień danych bywa ucięty godziną skanu).
+
 Użycie:
-  python3 porownywarka/generuj_branze_audytu.py --zrodlo ~/Obsidian/Zasoby/Newslettery-obserwacja
+  python3 porownywarka/generuj_branze_audytu.py --zrodlo ~/Obsidian/Zasoby/Newslettery-obserwacja --od 2026-12-01 --do 2026-12-14
   (domyślnie zapisuje skills/audyt-getresponse/scripts/porownanie_branzy.json i to samo w audyt-mailerlite)
 """
 import argparse
@@ -55,16 +59,22 @@ def data_zapisu(s):
         return None
 
 
-def policz_branze(maile, klas, sklepy, potwierdzenia, okno_dni=OKNO_DNI, teraz=None):
-    """Agregaty na branżę + „Wszystkie sklepy”. potwierdzenia = wynik monitor.podwojne_potwierdzenie()."""
+def policz_branze(maile, klas, sklepy, potwierdzenia, okno_dni=OKNO_DNI, teraz=None, od=None, do=None):
+    """Agregaty na branżę + „Wszystkie sklepy”. potwierdzenia = wynik monitor.podwojne_potwierdzenie().
+    od/do (datetime.date, obie włącznie) = jawne okno; bez nich ostatnie okno_dni dni danych."""
     po_nazwie = {G.norm(s["nazwa"]): s for s in sklepy}
 
     def z_listy(n):
         return po_nazwie.get(G.norm(n))  # tylko dokładne dopasowanie — podciąg mógłby przypisać maile innemu sklepowi
 
     daty = {id(m): G.data_maila(m["data"]) for m in maile}
-    do = max(daty.values()).date()
-    od = do - dt.timedelta(days=okno_dni - 1)
+    if od is not None and do is not None:
+        if do < od:
+            raise ValueError("koniec okna przed początkiem")
+        okno_dni = (do - od).days + 1
+    else:
+        do = max(daty.values()).date()
+        od = do - dt.timedelta(days=okno_dni - 1)
     per_sklep = collections.defaultdict(list)
     for m in maile:
         per_sklep[m["sklep"]].append(m)
@@ -123,11 +133,15 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("--zrodlo", default=os.path.expanduser("~/Obsidian/Zasoby/Newslettery-obserwacja"))
     p.add_argument("--okno", type=int, default=OKNO_DNI, help="ile ostatnich dni danych liczyć (domyślnie %d)" % OKNO_DNI)
+    p.add_argument("--od", type=dt.date.fromisoformat, help="pierwszy dzień okna RRRR-MM-DD (razem z --do)")
+    p.add_argument("--do", type=dt.date.fromisoformat, help="ostatni dzień okna RRRR-MM-DD, włącznie")
     p.add_argument("--wyjscie", action="append", help="plik wyjściowy (można kilka); domyślnie oba skille")
     a = p.parse_args(argv)
+    if (a.od is None) != (a.do is None):
+        p.error("--od i --do podaje się razem")
     maile, klas, sklepy = G.wczytaj(a.zrodlo)
     potwierdzenia = G.potwierdzenia_z_monitora(a.zrodlo, maile, klas)
-    wynik = policz_branze(maile, klas, sklepy, potwierdzenia, a.okno)
+    wynik = policz_branze(maile, klas, sklepy, potwierdzenia, a.okno, od=a.od, do=a.do)
     tekst = json.dumps(wynik, ensure_ascii=False, indent=1) + "\n"
     for cel in a.wyjscie or CELE:
         with open(cel, "w", encoding="utf-8") as f:

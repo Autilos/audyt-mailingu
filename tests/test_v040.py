@@ -73,6 +73,19 @@ class Generator(unittest.TestCase):
         self.assertEqual(w["branze"]["Moda"]["sklepy"], 5, "sklep zapisany w 1. dniu okna i sklep bez zapisu nie wchodzą")
         self.assertEqual(w["branze"]["Moda"]["newslettery_tydzien"]["mediana"], 0.7)  # 1 newsletter / 10 dni × 7
 
+    def test_jawne_okno_od_do(self):
+        """--od/--do: okno z podanych dni (obie włącznie), maile po --do się nie liczą, baza = zapisani przed --od."""
+        sklepy = [sklep(f"Moda{i}", "Moda", "2026-11-12") for i in range(5)] + [sklep("Nowy", "Moda", "2026-11-16")]
+        wpisy = [(f"Moda{i}", 20, "promocja") for i in range(5)] + [("Moda0", 29, "promocja")] * 5 + [("Nowy", 17, "promocja")]
+        maile, klas = dane(wpisy)
+        w = GB.policz_branze(maile, klas, sklepy, {}, teraz=dt.datetime(2026, 12, 1),
+                             od=dt.date(2026, 11, 16), do=dt.date(2026, 11, 22))
+        self.assertEqual(w["okres"], {"od": "2026-11-16", "do": "2026-11-22", "dni": 7})
+        self.assertEqual(w["branze"]["Moda"]["sklepy"], 5, "sklep zapisany w 1. dniu okna nie wchodzi")
+        self.assertEqual(w["branze"]["Moda"]["newslettery_tydzien"]["mediana"], 1.0, "maile z 29.11 są po oknie")
+        with self.assertRaises(ValueError):
+            GB.policz_branze(maile, klas, sklepy, {}, od=dt.date(2026, 11, 22), do=dt.date(2026, 11, 16))
+
     def test_maile_startowe_i_sprzed_okna_nie_licza_sie_jako_newslettery(self):
         sklepy = [sklep(f"S{i}", "Uroda", "2026-11-11") for i in range(5)]
         wpisy = []
@@ -289,7 +302,9 @@ class TrybPokazowy(unittest.TestCase):
         for skrypt in (os.path.join(GR, "audyt_getresponse.py"), os.path.join(ML, "audyt_mailerlite.py")):
             md, js = self.uruchom(skrypt)
             self.assertIn("## Twój sklep na tle branży", md)
-            self.assertIn("Z branży „Spożywcze” nie mam w danych co najmniej 5 sklepów", md)
+            # branża pokazu jest w danych (co najmniej 5 sklepów) albo raport mówi wprost, że jej nie ma
+            self.assertTrue("Branża Twojego sklepu: **Spożywcze**." in md
+                            or "Z branży „Spożywcze” nie mam w danych co najmniej 5 sklepów" in md)
             self.assertIn("Dane innych sklepów:", md)
             self.assertEqual(js["na_tle_branzy"]["branza_podana"], "Spożywcze")
             self.assertNotIn("temat", json.dumps(js["na_tle_branzy"]))
@@ -297,7 +312,7 @@ class TrybPokazowy(unittest.TestCase):
 
     def test_branza_z_parametru(self):
         md, _ = self.uruchom(os.path.join(GR, "audyt_getresponse.py"), "--branza", "Moda")
-        self.assertIn("Branża Twojego sklepu: **Moda**.", md)
+        self.assertIn("Branża Twojego sklepu: **Moda i obuwie**.", md, "„Moda” dopasowana do nazwy branży z danych")
 
 
 if __name__ == "__main__":
