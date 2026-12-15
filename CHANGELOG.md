@@ -1,5 +1,16 @@
 # Zmiany
 
+## 0.4.1 — 2026-12-15
+
+Odświeżone dane sekcji „Twój sklep na tle branży” (GetResponse i MailerLite): dwa zwykłe tygodnie zamiast Black Weeku.
+
+- `porownanie_branzy.json` (ten sam w obu skillach) z okresu 01.12–14.12.2026: 14 dni, każdy dzień tygodnia dwa razy (wtorek–poniedziałek, bo 30.11 to jeszcze Cyber Monday), bez Black Weeku. Liczą się tylko sklepy zapisane przed 01.12 — 147 sklepów (wcześniej 75 z 21–30.11). Wszystkie sklepy: newsletterów tygodniowo 1 (było 2,1), maili w serii powitalnej 1 (bez zmian), podwójne potwierdzenie 73% (było 79%), newsletterów z rabatem w temacie 25% (było 50%).
+- Maile z hasłem Black Friday albo Cyber Monday wysłane w grudniu (przedłużone promocje) zostają w danych, bo okres wyznaczają daty, a takie maile to zwykłe grudniowe zachowanie sklepów.
+- Branże z co najmniej 5 sklepami: Biżuteria, Dom, Dzieci, Elektronika, Książki, Moda i obuwie, Podróże, Sport, Spożywcze, Uroda. Nazwy branż jak w porównywarce („Moda i obuwie”; `--branza Moda` nadal trafia w tę branżę). Tryb pokazowy (sklep z herbatą) porównuje teraz z branżą Spożywcze, a przy rabacie w temacie — ze wszystkimi sklepami.
+- Pełność: plik wygenerowany po skanie 15.12 18:00, który dozbierał wieczór 14.12 (46 maili zamiast 42 z pierwszego skanu); dni 12–13.12 zebrane 14.12 (nadrobione), liczby maili w normie. Po dozbieraniu 14.12 zmieniła się jedna liczba: Podróże, newsletterów tygodniowo 2,5 zamiast 2.
+- `porownywarka/generuj_branze_audytu.py`: nowe `--od` i `--do` (jawny okres, obie daty włącznie) zamiast samego „ostatnie N dni” — okres wybiera się przy odświeżeniu; test `test_jawne_okno_od_do`.
+- `landing/przykladowy-raport-audyt-mailingu.pdf` wygenerowany na nowo (`--pokaz --dni 90`).
+
 ## Porównywarka: dwa przyciski do darmowego audytu — 2026-12-10
 
 Skill audytu bez zmian, wersja bez zmian. Tylko szablon strony porównywarki.

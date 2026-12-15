@@ -1,11 +1,11 @@
 {
  "wersja": 1,
- "wygenerowano": "2026-12-01",
+ "wygenerowano": "2026-12-15",
  "zrodlo": "porównywarka newsletterów sklepów, marketingkrokpokroku.pl/porownywarka-newsletterow/",
  "okres": {
-  "od": "2026-11-21",
-  "do": "2026-11-30",
-  "dni": 10
+  "od": "2026-12-01",
+  "do": "2026-12-14",
+  "dni": 14
  },
  "progi": {
   "min_proba": 5,
@@ -13,90 +13,195 @@
  },
  "branze": {
   "Wszystkie sklepy": {
-   "sklepy": 75,
+   "sklepy": 147,
    "newslettery_tydzien": {
-    "sklepy": 75,
-    "mediana": 2.1
+    "sklepy": 147,
+    "mediana": 1.0
    },
    "seria_powitalna": {
-    "sklepy": 75,
+    "sklepy": 147,
     "mediana": 1.0,
-    "z_powitaniem": 59
+    "z_powitaniem": 100
    },
    "podwojne_potwierdzenie": {
-    "sklepy": 75,
-    "tak": 59,
-    "proc": 79
+    "sklepy": 147,
+    "tak": 107,
+    "proc": 73
    },
    "rabat_w_temacie": {
-    "sklepy": 48,
-    "mediana_proc": 50
+    "sklepy": 71,
+    "mediana_proc": 25
    }
   },
-  "Dom": {
-   "sklepy": 6,
+  "Biżuteria": {
+   "sklepy": 7,
    "newslettery_tydzien": {
-    "sklepy": 6,
-    "mediana": 3.5
+    "sklepy": 7,
+    "mediana": 0.0
    },
    "seria_powitalna": {
-    "sklepy": 6,
+    "sklepy": 7,
     "mediana": 1.0,
     "z_powitaniem": 4
    },
    "podwojne_potwierdzenie": {
-    "sklepy": 6,
+    "sklepy": 7,
     "tak": 5,
-    "proc": 83
+    "proc": 71
    },
    "rabat_w_temacie": {
-    "sklepy": 4,
+    "sklepy": 2,
     "mediana_proc": null
    }
   },
-  "Moda": {
-   "sklepy": 19,
+  "Dom": {
+   "sklepy": 18,
    "newslettery_tydzien": {
-    "sklepy": 19,
-    "mediana": 2.8
+    "sklepy": 18,
+    "mediana": 1.0
    },
    "seria_powitalna": {
-    "sklepy": 19,
-    "mediana": 1.0,
-    "z_powitaniem": 16
+    "sklepy": 18,
+    "mediana": 0.0,
+    "z_powitaniem": 8
    },
    "podwojne_potwierdzenie": {
-    "sklepy": 19,
-    "tak": 18,
-    "proc": 95
+    "sklepy": 18,
+    "tak": 13,
+    "proc": 72
    },
    "rabat_w_temacie": {
-    "sklepy": 15,
-    "mediana_proc": 50
+    "sklepy": 7,
+    "mediana_proc": 33
    }
   },
-  "Podróże": {
-   "sklepy": 8,
+  "Dzieci": {
+   "sklepy": 6,
    "newslettery_tydzien": {
-    "sklepy": 8,
-    "mediana": 2.1
+    "sklepy": 6,
+    "mediana": 1.0
    },
    "seria_powitalna": {
-    "sklepy": 8,
+    "sklepy": 6,
+    "mediana": 2.5,
+    "z_powitaniem": 6
+   },
+   "podwojne_potwierdzenie": {
+    "sklepy": 6,
+    "tak": 3,
+    "proc": 50
+   },
+   "rabat_w_temacie": {
+    "sklepy": 2,
+    "mediana_proc": null
+   }
+  },
+  "Elektronika": {
+   "sklepy": 7,
+   "newslettery_tydzien": {
+    "sklepy": 7,
+    "mediana": 2.0
+   },
+   "seria_powitalna": {
+    "sklepy": 7,
     "mediana": 1.0,
     "z_powitaniem": 5
    },
    "podwojne_potwierdzenie": {
-    "sklepy": 8,
-    "tak": 7,
-    "proc": 88
+    "sklepy": 7,
+    "tak": 5,
+    "proc": 71
+   },
+   "rabat_w_temacie": {
+    "sklepy": 5,
+    "mediana_proc": 0
+   }
+  },
+  "Książki": {
+   "sklepy": 6,
+   "newslettery_tydzien": {
+    "sklepy": 6,
+    "mediana": 2.0
+   },
+   "seria_powitalna": {
+    "sklepy": 6,
+    "mediana": 0.5,
+    "z_powitaniem": 3
+   },
+   "podwojne_potwierdzenie": {
+    "sklepy": 6,
+    "tak": 4,
+    "proc": 67
    },
    "rabat_w_temacie": {
     "sklepy": 4,
     "mediana_proc": null
    }
   },
+  "Moda i obuwie": {
+   "sklepy": 27,
+   "newslettery_tydzien": {
+    "sklepy": 27,
+    "mediana": 2.5
+   },
+   "seria_powitalna": {
+    "sklepy": 27,
+    "mediana": 1.0,
+    "z_powitaniem": 24
+   },
+   "podwojne_potwierdzenie": {
+    "sklepy": 27,
+    "tak": 25,
+    "proc": 93
+   },
+   "rabat_w_temacie": {
+    "sklepy": 21,
+    "mediana_proc": 33
+   }
+  },
+  "Podróże": {
+   "sklepy": 9,
+   "newslettery_tydzien": {
+    "sklepy": 9,
+    "mediana": 2.5
+   },
+   "seria_powitalna": {
+    "sklepy": 9,
+    "mediana": 1.0,
+    "z_powitaniem": 5
+   },
+   "podwojne_potwierdzenie": {
+    "sklepy": 9,
+    "tak": 7,
+    "proc": 78
+   },
+   "rabat_w_temacie": {
+    "sklepy": 7,
+    "mediana_proc": 3
+   }
+  },
   "Sport": {
+   "sklepy": 10,
+   "newslettery_tydzien": {
+    "sklepy": 10,
+    "mediana": 0.3
+   },
+   "seria_powitalna": {
+    "sklepy": 10,
+    "mediana": 1.0,
+    "z_powitaniem": 7
+   },
+   "podwojne_potwierdzenie": {
+    "sklepy": 10,
+    "tak": 8,
+    "proc": 80
+   },
+   "rabat_w_temacie": {
+    "sklepy": 3,
+    "mediana_proc": null
+   }
+  },
+  "Spożywcze": {
    "sklepy": 6,
    "newslettery_tydzien": {
     "sklepy": 6,
@@ -104,8 +209,8 @@
    },
    "seria_powitalna": {
     "sklepy": 6,
-    "mediana": 1.0,
-    "z_powitaniem": 5
+    "mediana": 0.5,
+    "z_powitaniem": 3
    },
    "podwojne_potwierdzenie": {
     "sklepy": 6,
@@ -118,24 +223,24 @@
    }
   },
   "Uroda": {
-   "sklepy": 17,
+   "sklepy": 27,
    "newslettery_tydzien": {
-    "sklepy": 17,
-    "mediana": 2.1
+    "sklepy": 27,
+    "mediana": 1.0
    },
    "seria_powitalna": {
-    "sklepy": 17,
+    "sklepy": 27,
     "mediana": 1.0,
-    "z_powitaniem": 15
+    "z_powitaniem": 20
    },
    "podwojne_potwierdzenie": {
-    "sklepy": 17,
-    "tak": 11,
-    "proc": 65
+    "sklepy": 27,
+    "tak": 18,
+    "proc": 67
    },
    "rabat_w_temacie": {
-    "sklepy": 9,
-    "mediana_proc": 67
+    "sklepy": 11,
+    "mediana_proc": 33
    }
   }
  }
