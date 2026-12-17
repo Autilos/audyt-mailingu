@@ -1,5 +1,14 @@
 # Zmiany
 
+## 0.4.2 — 2026-12-17
+
+Dwie poprawki raportu PDF (GetResponse i MailerLite). Liczby w `porownanie_branzy.json` bez zmian.
+
+- Sekcja „Twój sklep na tle branży”: branża Spożywcze (6 sklepów) pokazywała „typowy sklep: 0” newsletterów tygodniowo. To nie zaokrąglenie: w danych obserwacji z 01–14.12.2026 od czterech z sześciu sklepów spożywczych nie ma żadnego maila, więc połowa sklepów ma 0 i typowy sklep wychodzi 0 (tak samo Biżuteria: cztery z siedmiu). Wszystkie takie sklepy ucichły 26–27.11 — do sprawdzenia przy następnym odświeżeniu danych, czy skan ich nie gubi. Teraz, gdy typowy sklep ma 0 newsletterów, raport pisze zamiast liczby „za mało danych — w tych dniach co najmniej połowa sklepów nie wysłała żadnego newslettera”, nie porównuje słowami („częściej/rzadziej”) i dopisuje jedno zdanie w „Jak liczę”. Pozostałe branże i miary bez zmian (Sport 0,3 zostaje; 0 maili powitalnych w branży Dom i 0% rabatów w Elektronice to prawdziwy zwyczaj sklepów, więc zostają liczbą).
+- Koniec raportu PDF: przed stopką drukowało się samo „---” (linia pozioma z pliku .md). `raport_pdf.py` pomija teraz linie poziome Markdown (`---`, `***`, `___`) — plik .md zostaje bez zmian, a sekcja „Dla asystenta AI” nadal kończy się na tej linii.
+- Testy `tests/test_v042.py` (kanarki): zero newsletterów → „za mało danych” w obu skillach, inne branże bez zmian, liczby w pliku danych bez zmian, PDF trybu pokazowego bez samotnej kreski i ze stopką.
+- `landing/przykladowy-raport-audyt-mailingu.pdf` wygenerowany na nowo (`--pokaz --dni 90`).
+
 ## 0.4.1 — 2026-12-15
 
 Odświeżone dane sekcji „Twój sklep na tle branży” (GetResponse i MailerLite): dwa zwykłe tygodnie zamiast Black Weeku.

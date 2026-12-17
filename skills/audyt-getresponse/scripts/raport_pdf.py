@@ -96,6 +96,10 @@ def md_na_html(md):
         l = linie[i].rstrip()
         if not l.strip():
             zamknij(); i += 1; continue
+        if re.match(r"^\s*([-*_])(\s*\1){2,}\s*$", l):
+            # Linia pozioma Markdown („---” przed stopką raportu) to tylko odstęp w pliku .md — w PDF nie drukujemy jej
+            # jako tekstu (stopka PDF ma własną linię).
+            zamknij(); i += 1; continue
         m = re.match(r"^(#{1,4})\s+(.*)$", l)
         if m:
             zamknij()

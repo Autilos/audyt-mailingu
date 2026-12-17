@@ -189,6 +189,12 @@ def porownaj(konto, branza_podana, dane):
             wiersze[metryka]["z_powitaniem"] = x.get("z_powitaniem")
         if metryka == "podwojne_potwierdzenie":
             wiersze[metryka]["tak"] = x.get("tak")
+    # Mediana newsletterów 0 = co najmniej połowa sklepów w grupie nic w tych dniach nie wysłała (nie zaokrąglenie).
+    # „Typowy sklep: 0” wygląda wtedy jak błąd i nie mówi, jak często piszą sklepy, które wysyłają — zamiast liczby
+    # piszemy „za mało danych” i nie porównujemy słowami. Dotyczy tylko tej miary: 0 maili powitalnych albo 0% rabatów
+    # to prawdziwy zwyczaj sklepów (z wysyłających), a nie brak wysyłek.
+    x = wiersze["newslettery_tydzien"]
+    x["za_malo_wysylek"] = x["inni"] is not None and x["inni"] == 0
     return {"branza_podana": branza_podana or None, "branza": branza, "okres": dane["okres"],
             "wygenerowano": dane.get("wygenerowano"), "konto": konto, "wiersze": wiersze}
 
@@ -240,7 +246,9 @@ def sekcja(P):
 
     x = w["newslettery_tydzien"]
     ty = _liczba(k["newslettery_tydzien"]) if k["newslettery_tydzien"] is not None else brak(k["newslettery_uwaga"])
-    L.append(f"| Newsletterów tygodniowo | {ty} | typowy sklep: {_liczba(x['inni'])} | {grupa(x)} |")
+    inni = ("za mało danych — w tych dniach co najmniej połowa sklepów nie wysłała żadnego newslettera"
+            if x.get("za_malo_wysylek") else f"typowy sklep: {_liczba(x['inni'])}")
+    L.append(f"| Newsletterów tygodniowo | {ty} | {inni} | {grupa(x)} |")
     x = w["seria_powitalna"]
     ty = _liczba(k["seria_powitalna"]) if k["seria_powitalna"] is not None else brak(k["seria_uwaga"])
     L.append(f"| Maili w serii powitalnej | {ty} | typowy sklep: {_liczba(x['inni'])} | {grupa(x)} |")
@@ -254,7 +262,7 @@ def sekcja(P):
     L.append(f"| Newsletterów z rabatem w temacie | {ty} | typowy sklep: {x['inni']}% | {grupa(x)} |")
 
     zd = []
-    t = k["te_same_dni"] and _jak(k["newslettery_tydzien"], w["newslettery_tydzien"]["inni"], "rzadziej niż", "częściej niż", "mniej więcej tyle co")
+    t = k["te_same_dni"] and not w["newslettery_tydzien"].get("za_malo_wysylek") and _jak(k["newslettery_tydzien"], w["newslettery_tydzien"]["inni"], "rzadziej niż", "częściej niż", "mniej więcej tyle co")
     if t:
         zd.append(f"Wysyłasz newslettery {t} typowy sklep.")
     s, si = k["seria_powitalna"], w["seria_powitalna"]["inni"]
@@ -280,7 +288,9 @@ def sekcja(P):
           "- **Typowy sklep** — połowa sklepów ma mniej, połowa więcej.",
           "- **Newsletterów tygodniowo** — u Ciebie: wysłane newslettery (kampanie); u innych sklepów: newslettery bez maili "
           "powitalnych, potwierdzeń zapisu i maili wysyłanych automatycznie. W przeliczeniu na tydzień; sklep, który w tych dniach "
-          "nic nie wysłał, liczy się jako 0.",
+          "nic nie wysłał, liczy się jako 0."
+          + (" Gdy w tych dniach co najmniej połowa sklepów nic nie wysłała, typowy sklep wychodzi 0 — wtedy zamiast liczby "
+             "piszę „za mało danych”." if w["newslettery_tydzien"].get("za_malo_wysylek") else ""),
           f"- **Maili w serii powitalnej** — u Ciebie: włączone maile serii powitalnej z pierwszych {DNI_SERII} dni po zapisie, które "
           "naprawdę wychodzą; u innych sklepów: maile powitalne i przypomnienia kodu powitalnego, które przyszły po zapisie "
           "(prośba o potwierdzenie zapisu się nie liczy). Sklep bez maila powitalnego liczy się jako 0."
