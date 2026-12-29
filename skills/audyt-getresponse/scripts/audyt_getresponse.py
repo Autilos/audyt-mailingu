@@ -32,7 +32,7 @@ import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from seria_powitalna import klasyfikuj, wniosek_serii  # noqa: E402
-from rekomendacje import rekomendacja_serii, uloz, sekcja_dla_ai  # noqa: E402
+from rekomendacje import rekomendacja_serii, uloz, sekcja_dla_ai, za_rzadko, zdania_o_seriach_bez_rady  # noqa: E402
 from wspolne import Postep, Pamiec, klucz_z_env_albo_pliku, przytnij, maskuj_wszystko, CALOSC, KOD  # noqa: E402
 from wspolne import BRAK, STAN_BEZ_WYNIKOW, BrakDodatku, liczba_albo_brak, calkowita_albo_brak, ile  # noqa: E402
 from porownanie_branzy import porownaj, konto_getresponse, sekcja as sekcja_branzy, wczytaj as wczytaj_branze, BRANZA_POKAZU  # noqa: E402
@@ -817,11 +817,15 @@ KLUCZ_LISTY = ["powitanie_brak", "koszyk_brak", "po_zakupie_brak", "przegladanie
 
 def klucze_problemow(D):
     """Znaleziska audytu → klucze rekomendacji (z modułu rekomendacje). Tylko to, co wykryto."""
-    k = {}
+    k, wylaczone = {}, []
     for i, x in enumerate(D["lista_kontrolna"]):
-        if x["stan"] not in ("działa", STAN_BEZ_WYNIKOW):
+        if x["stan"].startswith("jest, ale") and KLUCZ_LISTY[i] != "powitanie_brak":  # powitanie ma własną radę (rekomendacja_serii)
+            wylaczone += [t for t in x["trafienia"][:1] if t and t not in wylaczone]  # pierwsze trafienie: nazwa automatu, dalej są tematy maili
+        elif x["stan"] not in ("działa", STAN_BEZ_WYNIKOW):
             k[KLUCZ_LISTY[i]] = ""
-    martwe = [x["nazwa"] for x in D["automaty"] if "nikt przez niego nie przeszedł" in " ".join(x["uwagi"])]
+    if wylaczone:
+        k["automat_wylaczony"] = "; ".join(wylaczone[:3])
+    martwe = [x["nazwa"] for x in D["automaty"] if "nikt przez niego nie przeszedł" in " ".join(x["uwagi"]) and x["nazwa"] not in wylaczone[:3]]
     if martwe:
         k["automat_martwy"] = "; ".join(martwe[:3])
     robocze = [x["nazwa"] for x in D["automaty"] if x["aktywny"] and re.match(r"(?i)(szkic|draft|bez tytułu|untitled)", (x["nazwa"] or "").strip())]
@@ -871,13 +875,13 @@ def klucze_problemow(D):
     n_tyg = len(nl) / (D["okno_dni"] / 7) if D["okno_dni"] else 0
     if n_tyg > 3:
         k["za_czesto"] = ""
-    elif n_tyg < 0.5:
+    elif za_rzadko([x["wyslany"] for x in nl], D["okno_dni"], dt.date.today()):
         k["brak_newsletterow"] = ""
     return k
 
 
 def sekcja_rekomendacji(D):
-    serie, dobre = [], []
+    serie, bez_rady = [], []
     for g in D.get("seria_powitalna") or []:
         if all(m["wyslane"] == 0 for m in g["maile"]):
             continue  # seria, która nigdy nic nie wysłała — obsługuje ją rada „maile, które nigdy nie wyszły”
@@ -886,16 +890,15 @@ def sekcja_rekomendacji(D):
         if rs:
             serie.append((rs[0], rs[1], gdzie))
         else:
-            dobre.append(gdzie)
+            bez_rady.append((gdzie, g["maile"]))
     lista = uloz(klucze_problemow(D), serie)
     D["_rekomendacje"] = lista
     L = ["## Rekomendacje — co zrobić i w jakiej kolejności", "",
          "Kolejność: najpierw dane (bez nich automaty nie działają), potem dostarczalność, potem automaty od najbardziej dochodowych. Rekomendacje dotyczą tylko tego, co wykrył audyt.", ""]
     for i, (tyt, tresc, szcz) in enumerate(lista, 1):
         L.append(f"{i}. **{tyt}**" + (f" ({szcz})" if szcz else "") + f". {tresc}")
-    if dobre:
-        L.append(f"{len(lista) + 1}. **Seria powitalna wygląda dobrze** ({', '.join(dobre)}) — ma kilka maili i łączy ofertę z treścią. Nie zmieniaj jej bez testu.")
-    if not lista and not dobre:
+    L += [f"{i}. {t}" for i, t in enumerate(zdania_o_seriach_bez_rady(bez_rady), len(lista) + 1)]
+    if not lista and not bez_rady:
         L.append("Audyt nie wykrył problemów, które wymagają zmian.")
     return L + [""]
 
@@ -985,7 +988,7 @@ def raport(D):
         n_tyg = len(nl) / (D["okno_dni"] / 7)
         if n_tyg > 3:
             naj.append(f"Newslettery: średnio {tyg(n_tyg)} tygodniowo — ryzyko zmęczenia bazy (sprawdź wypisy niżej).")
-        elif n_tyg < 0.5:
+        elif za_rzadko([x["wyslany"] for x in nl], D["okno_dni"], dt.date.today()):
             naj.append(f"Newslettery: średnio {tyg(n_tyg)} tygodniowo — baza praktycznie nie dostaje maili.")
     elif not nl:
         naj.append(f"W ostatnich {D['okno_dni']} dniach nie wyszedł żaden newsletter.")

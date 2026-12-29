@@ -31,7 +31,7 @@ import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from seria_powitalna import klasyfikuj, wniosek_serii  # noqa: E402
-from rekomendacje import rekomendacja_serii, uloz, sekcja_dla_ai  # noqa: E402
+from rekomendacje import rekomendacja_serii, uloz, sekcja_dla_ai, za_rzadko, zdania_o_seriach_bez_rady  # noqa: E402
 from wspolne import Postep, Pamiec, klucz_z_env_albo_pliku, przytnij, maskuj_wszystko, KOD  # noqa: E402
 from wspolne import BRAK, STAN_BEZ_WYNIKOW, BrakDodatku, liczba_albo_brak, calkowita_albo_brak, ile  # noqa: E402
 from porownanie_branzy import porownaj, konto_mailerlite, sekcja as sekcja_branzy, wczytaj as wczytaj_branze, BRANZA_POKAZU  # noqa: E402
@@ -57,8 +57,8 @@ _OTWIERACZ = urllib.request.build_opener(_BezPrzekierowan)
 DOZWOLONE_SCIEZKI = [re.compile(x) for x in (
     r"^/groups$", r"^/ecommerce/settings$", r"^/ecommerce/shops$", r"^/automations$", r"^/campaigns$",
     r"^/forms/(popup|embedded|promotion)$", r"^/ecommerce/shops/[0-9]+/reports/stats$",
-    # Od v0.5.0: liczby zbiorcze jednego automatu. Kształt odpowiedzi znany z dokumentacji (automation-reports), nie z żywego
-    # konta — dlatego sito przepuszcza tylko liczby i identyfikator kroku. Obok leżą ścieżki z danymi osób
+    # Od v0.5.0: liczby zbiorcze jednego automatu. Kształt odpowiedzi sprawdzony na żywym koncie
+    # 29.12.2026 — bez danych osób. Sito i tak przepuszcza tylko liczby i identyfikator kroku. Obok leżą ścieżki z danymi osób
     # (/activity/…/subscribers, /order-activity) — tych na liście nie ma i nie może być.
     r"^/automations/[0-9]+/monthly-totals/ecommerce$", r"^/automations/[0-9]+/steps/run-counts$",
 )]
@@ -756,19 +756,23 @@ KLUCZ_LISTY = {"Powitanie": "powitanie_brak", "Porzucony koszyk": "koszyk_brak",
 
 
 def sekcja_rekomendacji(D):
-    k = {}
+    k, wylaczone = {}, []
     for x in D["lista_kontrolna"]:
-        if x["stan"] not in ("działa", STAN_BEZ_WYNIKOW):
+        if x["stan"].startswith("jest, ale") and x["automat"] != "Powitanie":  # powitanie ma własną radę (rekomendacja_serii)
+            wylaczone += x["trafienia"]
+        elif x["stan"] not in ("działa", STAN_BEZ_WYNIKOW):
             k[KLUCZ_LISTY[x["automat"]]] = ""
             if x["automat"] == "Drugi zakup / reaktywacja":
                 k["reaktywacja_brak"] = ""
     bez_wypisu = sum(1 for a in D["automaty"] for m in a["maile"] if "BRAK LINKU DO WYPISU" in m["problemy"])
+    if wylaczone:
+        k["automat_wylaczony"] = "; ".join(wylaczone[:3])
     if bez_wypisu:
         k["brak_wypisu"] = f"{bez_wypisu} {odm(bez_wypisu, 'mail', 'maile', 'maili')}"
     zepsute = [a["nazwa"] for a in D["automaty"] if any(u.startswith("zepsuty") or u == "niedokończony" for u in a["uwagi"])]
     if zepsute:
         k["automat_zepsuty"] = "; ".join(zepsute[:3])
-    martwe = [a["nazwa"] for a in D["automaty"] if "włączony, ale nikt do niego nie wszedł" in a["uwagi"]]
+    martwe = [a["nazwa"] for a in D["automaty"] if "włączony, ale nikt do niego nie wszedł" in a["uwagi"] and a["nazwa"] not in wylaczone[:3]]
     if martwe:
         k["automat_martwy"] = "; ".join(martwe[:3])
     sklepy_wl = [s for s in D["sklepy"] if s["wlaczony"] and not s["wewnetrzny"]]
@@ -787,7 +791,7 @@ def sekcja_rekomendacji(D):
     n_tyg = len(D["kampanie"]) / (D["okno_dni"] / 7)
     if n_tyg > 3:
         k["za_czesto"] = ""
-    elif n_tyg < 0.5 and not D.get("kampanie_bez_daty"):
+    elif not D.get("kampanie_bez_daty") and za_rzadko([x["wyslany"] for x in D["kampanie"]], D["okno_dni"], dt.date.today()):
         k["brak_newsletterow"] = ""
     fb = [x["nazwa"] for x in D.get("formularze") or [] if any("bez wyświetleń" in u or u == "zepsuty" for u in x["uwagi"])]
     if fb:
@@ -795,19 +799,18 @@ def sekcja_rekomendacji(D):
     fn = [x["nazwa"] for x in D.get("formularze") or [] if any(u.startswith("niska") for u in x["uwagi"])]
     if fn:
         k["formularz_niska_konwersja"] = "; ".join(fn[:3])
-    serie, dobre = [], []
+    serie, bez_rady = [], []
     for g in D.get("seria_powitalna") or []:
         rs = rekomendacja_serii(g["maile"])
-        (serie.append((rs[0], rs[1], g["automat"])) if rs else dobre.append(g["automat"]))
+        (serie.append((rs[0], rs[1], g["automat"])) if rs else bez_rady.append((g["automat"], g["maile"])))
     lista = uloz(k, serie)
     D["_rekomendacje"] = lista
     L = ["## Rekomendacje — co zrobić i w jakiej kolejności", "",
          "Kolejność: najpierw dane (bez nich automaty nie działają), potem dostarczalność, potem automaty od najbardziej dochodowych. Rekomendacje dotyczą tylko tego, co wykrył audyt.", ""]
     for i, (tyt, tresc, szcz) in enumerate(lista, 1):
         L.append(f"{i}. **{tyt}**" + (f" ({szcz})" if szcz else "") + f". {tresc}")
-    if dobre:
-        L.append(f"{len(lista) + 1}. **Seria powitalna wygląda dobrze** ({', '.join(dobre)}) — ma kilka maili i łączy ofertę z treścią. Nie zmieniaj jej bez testu.")
-    if not lista and not dobre:
+    L += [f"{i}. {t}" for i, t in enumerate(zdania_o_seriach_bez_rady(bez_rady), len(lista) + 1)]
+    if not lista and not bez_rady:
         L.append("Audyt nie wykrył problemów, które wymagają zmian.")
     return L + [""]
 

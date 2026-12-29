@@ -10,7 +10,7 @@ Zasada: **zero danych osobowych kontaktów i kupujących — tylko statystyki.**
 | MailerLite: automaty, kampanie | Częściowo: odpowiedź zawiera adres nadawcy i adres do odpowiedzi (`from`, `reply_to`). Nie trafiał do raportu, ale leżał w pamięci odpowiedzi na dysku. | Sito odpowiedzi — zostają tylko potrzebne pola. |
 | MailerLite: sklepy | Częściowo: obiekt sklepu może mieć dane dostępowe do sklepu (`access_data`, np. klucze WooCommerce) i grupę. Leżały w pamięci na dysku. | Sito: zostaje identyfikator sklepu (potrzebny do raportu sprzedaży), nazwa, platforma, włączony, wewnętrzny, waluta. |
 | MailerLite: raport sprzedaży sklepu (`/ecommerce/shops/{id}/reports/stats`, od v0.3.5) | Nie: sprawdzone na żywym koncie 23.11.2026 (wypisana tylko struktura, bez wartości) — `data.ecommerce`: liczba zamówień, przychód, średnie zamówienie (liczby); `data.series`: dzień po dniu data i liczby zamówień i przychodu z kampanii i z automatów. Żadnych pól o kupujących. Okres `start_date`–`end_date` wymagany, najwyżej 365 dni. | Ścieżka w spisie dozwolonych tylko z identyfikatorem z cyfr. Sito przepuszcza wyłącznie liczby (tekst, słownik albo lista w tych polach odpadają); data dnia i każde inne pole są odrzucane. Test z doklejonymi fikcyjnymi danymi kupującego (`tests/test_v035.py`). |
-| MailerLite: sprzedaż automatu (`/automations/{id}/monthly-totals/ecommerce`) i kroki automatu (`/automations/{id}/steps/run-counts`), od v0.5.0 | Według dokumentacji nie: same liczby, identyfikator kroku i temat najlepszego maila. **Na żywym koncie jeszcze niesprawdzone.** Obok są ścieżki z danymi osób: `/activity/…/subscribers` i `/order-activity`. | Dozwolone tylko te dwie, z identyfikatorem z cyfr; sąsiednie zablokowane i sprawdzane testem. Sito: liczby i identyfikator kroku, temat najlepszego maila odrzucany. |
+| MailerLite: sprzedaż automatu (`/automations/{id}/monthly-totals/ecommerce`) i kroki automatu (`/automations/{id}/steps/run-counts`), od v0.5.0 | Nie: sprawdzone na żywym koncie 29.12.2026 (same nazwy pól i typy, bez wartości) — same liczby i identyfikator kroku; według dokumentacji także temat najlepszego maila (na sprawdzonym koncie pole było puste). Obok są ścieżki z danymi osób: `/activity/…/subscribers` i `/order-activity`. | Dozwolone tylko te dwie, z identyfikatorem z cyfr; sąsiednie zablokowane i sprawdzane testem. Sito: liczby i identyfikator kroku, temat najlepszego maila odrzucany. |
 | GetResponse: pop-upy (`/popups`) i strony docelowe (`/lps`), od v0.5.0 | Nie: sprawdzone na żywym koncie 29.12.2026 (same nazwy pól i typy, bez wartości) — identyfikator, nazwa, status, typ, daty, adresy podglądu i strony oraz liczby w `statistics`. Żadnych pól o kontaktach. | Dozwolone tylko listy, bez podglądu pojedynczej pozycji. Sito: nazwa (z ukrywaniem adresów i telefonów), status, typ i liczby. |
 | MailerLite: grupy, formularze, ustawienia e-commerce | Nie (liczby i nazwy). | Sito i tak je przycina. |
 | GetResponse: zamówienia | Częściowo: pola numer, kwota, data, status i identyfikator przypisanego kontaktu; identyfikator leżał w pamięci na dysku. | Od v0.3.6 identyfikator zamienia się od razu na „jest / nie ma”. |
@@ -89,13 +89,15 @@ Dodatkowo, poza listą przeglądu: pola słownikowe (status, waluta, platforma, 
 
 - v0.3.5: raport sprzedaży sklepu MailerLite `GET /ecommerce/shops/{id}/reports/stats?start_date=…&end_date=…` ([dokumentacja](https://developers.mailerlite.com/ecommerce/shops)) — po sprawdzeniu struktury odpowiedzi na żywym koncie (same nazwy pól i typy, bez wartości, zgodnie z `CLAUDE.md`). Pojedyncze zamówienia (`/orders`) nadal zablokowane.
 - v0.5.0: GetResponse `GET /popups` i `GET /lps` ([dokumentacja](https://apireference.getresponse.com/)) — kształt odpowiedzi sprawdzony na żywym koncie 29.12.2026. Daty `stats[from]` i `stats[to]` API przyjmuje tylko jako samą datę (`2026-12-29`); z godziną odpowiada błędem 400, choć dokumentacja mówi „date-time”.
+- v0.5.0, sprawdzone 29.12.2026 (po wydaniu; same nazwy pól i typy): MailerLite `GET /automations/{id}/monthly-totals/ecommerce` i `GET /automations/{id}/steps/run-counts` ([dokumentacja](https://developers.mailerlite.com/)). Sprzedaż: `data.ecommerce` z liczbą zamówień, przychodem, średnim zamówieniem i konwersją oraz `data.best_performing_email` (puste przy braku sprzedaży). Kroki: `step_id`, `completed_step_runs`, `in_queue_step_runs`. Automat, którego nie ma: kod 404; sklep, którego nie ma: 422. Limit z nagłówka odpowiedzi: 120 zapytań na minutę.
 
-## Dodane na podstawie dokumentacji — do potwierdzenia na żywym API
+## Nadal niepotwierdzone na żywym API
 
-Zasada projektu mówi: najpierw żywe API, potem lista dozwolonych. Tych dwóch ścieżek MailerLite (v0.5.0) nie sprawdziliśmy na żywym koncie; znamy je z dokumentacji. Gdyby odpowiedź zawierała coś więcej, sito i tak to odrzuci, zanim cokolwiek trafi na dysk — sprawdza to test „kanarek”.
+MailerLite (konto, na którym sprawdzaliśmy, miało tylko wewnętrzny sklep bez zamówień i kampanie z jedną wersją maila):
 
-- MailerLite `GET /automations/{id}/monthly-totals/ecommerce` i `GET /automations/{id}/steps/run-counts` ([dokumentacja](https://developers.mailerlite.com/)).
+- sprzedaż automatów przy sklepie z zamówieniami i jej zgodność z panelem;
+- wynik zbiorczy kampanii z kilkoma wersjami maila (test A/B, wersje językowe, ponowna wysyłka);
+- kod błędu bez uprawnień albo bez modułu w planie;
+- czy przejścia przez kroki obejmują cały czas działania automatu starszego niż 90 dni.
 
-Do sprawdzenia przy pierwszym audycie prawdziwego konta MailerLite: kształt odpowiedzi, kod błędu bez uprawnień albo bez modułu w planie, okres, za jaki liczone są przejścia przez kroki, i zgodność sprzedaży automatów z panelem.
-
-Niepotwierdzone pozostaje też miejsce liczb w `GET /forms` (GetResponse): klucze użyte do sprawdzenia nie miały dostępu do formularzy (kod 403). Skrypt przyjmuje oba układy: `statistics` z dokumentacji i główny poziom.
+GetResponse: niepotwierdzone pozostaje miejsce liczb w `GET /forms` (GetResponse): klucze użyte do sprawdzenia nie miały dostępu do formularzy (kod 403). Skrypt przyjmuje oba układy: `statistics` z dokumentacji i główny poziom.
