@@ -132,5 +132,5 @@ Zasady:
 - API nie pokazuje warunków, opóźnień ani rozgałęzień automatów i nie łączy maila z automatem.
 - Przypisany przychód per automat jest tylko w panelu (kolumna „Przypisany przychód” na liście automatów).
 - Oficjalny MCP GetResponse (`mcp.getresponse.com`) nie widzi automatów ani zamówień — dlatego ten skill używa API.
-- Pop-upy i strony zapisu (`/popups`, `/lps`): kształt odpowiedzi znany z dokumentacji, jeszcze niepotwierdzony na żywym koncie. Bez uprawnień albo bez modułu w planie raport pisze „Brak danych” z powodem i idzie dalej.
+- Pop-upy i strony zapisu (`/popups`, `/lps`): kształt odpowiedzi sprawdzony na żywym koncie; daty tylko jako sama data (z godziną API odpowiada 400). Pop-up z samym przyciskiem ma 0 zapisów — oceniaj go po kliknięciach. Bez uprawnień albo bez modułu w planie raport pisze „Brak danych” z powodem i idzie dalej.
 - Limity API: 30 000 zapytań na 10 minut, 80 na sekundę; skrypt robi przerwy i sam czeka po błędzie 429.

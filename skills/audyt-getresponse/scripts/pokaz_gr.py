@@ -63,17 +63,19 @@ NADAWCY = [
 ]
 
 FORMULARZE = [
-    {"name": "Pop-up: −10% na start", "status": "enabled", "visitors": 8400, "subscribed": 352, "subscriptionRate": 4.19},
-    {"name": "Stopka strony", "status": "enabled", "visitors": 6100, "subscribed": 31, "subscriptionRate": 0.51},
-    {"name": "Stary formularz z bloga", "status": "enabled", "visitors": 0, "subscribed": 0, "subscriptionRate": 0},
+    {"name": "Pop-up: −10% na start", "status": "enabled", "statistics": {"visitors": 8400, "subscribed": 352}},
+    {"name": "Stopka strony", "status": "enabled", "statistics": {"visitors": 6100, "subscribed": 31}},
+    {"name": "Stary formularz z bloga", "status": "enabled", "statistics": {"visitors": 0, "subscribed": 0}},
 ]
 
 
 POPUPY = [
     {"name": "Koło rabatowe na stronie głównej", "status": "published", "type": "popup",
-     "statistics": {"views": 6240, "uniqueVisitors": 5010, "leads": 203, "ctr": 4.1}},
+     "statistics": {"views": 6240, "uniqueVisitors": 5010, "leads": 203, "ctr": 0}},
     {"name": "Wyjście ze strony — darmowa próbka", "status": "published", "type": "popup",
-     "statistics": {"views": 3180, "uniqueVisitors": 2760, "leads": 14, "ctr": 0.9}},
+     "statistics": {"views": 3180, "uniqueVisitors": 2760, "leads": 14, "ctr": 0}},
+    {"name": "Darmowa dostawa w weekend", "status": "published", "type": "popup",
+     "statistics": {"views": 2150, "uniqueVisitors": 1890, "leads": 0, "ctr": 11.4}},
     {"name": "Zapis pod artykułem", "status": "unpublished", "type": "inline",
      "statistics": {"views": 0, "uniqueVisitors": 0, "leads": 0, "ctr": 0}},
 ]
@@ -136,8 +138,8 @@ class PokazGR:
         if sciezka == "/newsletters":
             if p.get("query[type]") == "automation":
                 return [{"newsletterId": k, "name": v[0], "subject": v[0], "status": "enabled",
-                         "flags": "ecommerce_tracking" if v[2] else "", "createdOn": _dzien(300)} for k, v in MAILE.items()], {}
-            return [{"newsletterId": k, "name": t, "subject": t, "status": "sent", "flags": "ecommerce_tracking" if sl else "",
+                         "flags": "openrate,clicktrack" + (",ecommerce_tracking" if v[2] else ""), "createdOn": _dzien(300)} for k, v in MAILE.items()], {}
+            return [{"newsletterId": k, "name": t, "subject": t, "status": "sent", "flags": "openrate,clicktrack" + (",ecommerce_tracking" if sl else ""),
                      "sendOn": _dzien(d) + "T09:00:00+0000"} for k, d, t, sl, _ in NEWSLETTERY], {}
         if sciezka.startswith("/newsletters/") and sciezka.endswith("/statistics"):
             nid = sciezka.split("/")[2]

@@ -86,8 +86,13 @@ def _domena(adres):
 
 
 _TRESC = {"subject": True, "content": {"html": True, "plain": True}}
-# flagi wiadomości (np. ecommerce_tracking) — API podaje je jako listę albo tekst; zostają tylko kody
-_FLAGI = lambda v: [KOD(x) for x in v if isinstance(x, str) and KOD(x)] if isinstance(v, list) else KOD(v)  # noqa: E731
+def _FLAGI(v):
+    """Flagi wiadomości (np. ecommerce_tracking) → lista kodów. API podaje je jako listę (autorespondery) albo tekst po
+    przecinku: „openrate,clicktrack,ecommerce_tracking” (newslettery, maile automatów)."""
+    v = v.split(",") if isinstance(v, str) else v if isinstance(v, list) else []
+    return [KOD(x.strip()) for x in v if isinstance(x, str) and KOD(x.strip())]
+
+
 # Z odpowiedzi zostają WYŁĄCZNIE te pola (wspolne.przytnij). CALOSC tylko przy statystykach (same liczby zbiorcze).
 # Pola słownikowe (status, waluta, daty) przechodzą jako KOD: krótki kod bez spacji — zdanie czy nazwisko odpada.
 # Tekstem swobodnym (True) zostają tylko nazwy i tematy, które właściciel konta sam wpisał.
@@ -114,8 +119,8 @@ WZORY_ODPOWIEDZI = [(re.compile(r), w) for r, w in (
     (r"^/shops/[A-Za-z0-9]+/orders$", {"orderId": KOD, "totalPrice": KOD, "processedAt": KOD, "status": KOD,
                                        "contactId": lambda v: bool(v)}),
     (r"^/statistics/ecommerce/(performance|revenue)$", CALOSC),
-    (r"^/forms$", {"formId": KOD, "name": True, "status": KOD, "visitors": True, "uniqueVisitors": True, "subscribed": True,
-                   "subscriptionRate": True, "createdOn": KOD}),
+    (r"^/forms$", {"formId": KOD, "name": True, "status": KOD, "visitors": liczba_albo_brak, "subscribed": liczba_albo_brak,
+                   "statistics": {"visitors": liczba_albo_brak, "subscribed": liczba_albo_brak}}),
     (r"^/popups$", {"name": True, "status": KOD, "type": KOD,
                     "statistics": {k: liczba_albo_brak for k in ("views", "leads", "ctr")}}),
     (r"^/lps$", {"name": True, "status": KOD,
@@ -268,7 +273,10 @@ def proc(a, b):
 
 def wyniki_ze_statystyk(d):
     """Odpowiedź /newsletters|autoresponders/{id}/statistics → wyniki maila. Pole, którego API nie podało, zostaje None
-    („brak danych” w raporcie), a nie 0."""
+    („brak danych” w raporcie), a nie 0. Wyjątek: pusta lista to mail nigdy niewysłany — sprawdzone na żywym koncie 29.12.2026
+    (tak odpowiadają m.in. maile automatu, przez który nikt nie przeszedł)."""
+    if d == []:
+        d = [{"sent": 0}]
     s = d[0] if isinstance(d, list) and d and isinstance(d[0], dict) else {}
     wys = calkowita_albo_brak(s.get("sent"))
 
@@ -389,15 +397,16 @@ MIN_ODWIEDZIN_FORMULARZA = 200
 
 def formularze(gr):
     """Formularze zapisu: odwiedziny, zapisy, konwersja (statystyki, bez kontaktów). None = brak dostępu."""
-    lista = gr.wszystkie("/forms", {"fields": "formId,name,status,visitors,uniqueVisitors,subscribed,subscriptionRate,createdOn"},
-                         opcjonalny=True)
+    lista = gr.wszystkie("/forms", opcjonalny=True)
     if any(x.startswith("/forms") for x in gr.niedostepne):
         return None
     wynik = []
     for x in lista:
-        odw, zap = calkowita_albo_brak(x.get("visitors")), calkowita_albo_brak(x.get("subscribed"))
-        konw = liczba_albo_brak(x.get("subscriptionRate"))
-        konw = proc(zap, odw) if konw is None else konw
+        # Według dokumentacji liczby są w „statistics”; przyjmujemy też główny poziom, bo na żywym koncie tego nie sprawdziliśmy.
+        # Konwersję liczymy sami: nie wiadomo, czy subscriptionRate z API to ułamek (0,59), czy procent (59).
+        st = x.get("statistics") if isinstance(x.get("statistics"), dict) else {}
+        odw, zap = (calkowita_albo_brak(x.get(k) if st.get(k) is None else st.get(k)) for k in ("visitors", "subscribed"))
+        konw = proc(zap, odw)
         aktywny = (x.get("status") or "") in ("enabled", "published", "active")
         uwagi = []
         if aktywny and odw == 0:
@@ -419,7 +428,8 @@ TYPY_POPUPOW = {"popup": "wyskakujący", "inline": "osadzony na stronie"}
 def miejsca_zapisu(gr, sciezka, pole_odslon, pole_odsetka, od, dzis):
     """Wyniki pop-upów (/popups) albo stron zapisu (/lps) za okres audytu: odsłony, zapisy i odsetek zapisów.
     Zwraca {"powod": None albo dlaczego brak danych, "pozycje": [...]}. Brak dostępu nie przerywa audytu."""
-    q = {"stats[from]": od.isoformat() + "T00:00:00+0000", "stats[to]": dzis.isoformat() + "T23:59:59+0000"}
+    # Sama data: z godziną API odpowiada 400, choć dokumentacja mówi „date-time” (sprawdzone na żywym koncie 29.12.2026).
+    q = {"stats[from]": od.isoformat(), "stats[to]": dzis.isoformat()}
     try:
         lista = gr.wszystkie(sciezka, q, dodatek=True)
     except BrakDodatku as e:
@@ -434,15 +444,26 @@ def miejsca_zapisu(gr, sciezka, pole_odslon, pole_odsetka, od, dzis):
         konw = proc(zapisy, odslony)
         if konw is None and odslony != 0 and pole_odsetka:
             konw = liczba_albo_brak(st.get(pole_odsetka))
+        klik = liczba_albo_brak(st.get("ctr"))
+        # Pop-up z samym przyciskiem (np. link do promocji) nie zbiera zapisów: API podaje wtedy kliknięcia i 0 zapisów.
+        # W pop-upach z zapisem jest odwrotnie — kliknięcia mają 0, choć ludzie się zapisują (sprawdzone na żywym koncie).
+        przycisk = zapisy == 0 and (klik or 0) > 0
+        if przycisk:
+            konw = None
+        elif klik == 0 and ile(zapisy) > 0:
+            klik = None
+        klik = None if klik is None else round(klik, 2)
         uwagi = []
         opublikowany = x.get("status") == "published"
         if opublikowany and odslony == 0:
             uwagi.append("opublikowany, ale bez wyświetleń w tym okresie" if sciezka == "/popups" else "bez wizyt w tym okresie")
+        elif przycisk:
+            uwagi.append("sam przycisk, bez zapisu — oceniaj po kliknięciach")
         elif opublikowany and niska_konwersja(odslony, konw):
             uwagi.append(f"mało zapisów ({f(konw)})")
         wynik.append({"nazwa": czysc(x.get("name")) or "—", "opublikowany": opublikowany if x.get("status") else None,
                       "typ": TYPY_POPUPOW.get(x.get("type")), "odslony": odslony, "zapisy": zapisy, "konwersja_proc": konw,
-                      "klikniecia_proc": liczba_albo_brak(st.get("ctr")), "uwagi": uwagi})
+                      "klikniecia_proc": klik, "sam_przycisk": przycisk, "uwagi": uwagi})
     return {"powod": None, "pozycje": sorted(wynik, key=lambda x: (not x["opublikowany"], -ile(x["odslony"])))}
 
 
@@ -622,7 +643,7 @@ def main():
         m = stat_maila(gr, n["newsletterId"])
         m.update({"nazwa": n.get("name"), "temat": czysc(n.get("subject")), "status": n.get("status"),
                   "utworzony": (n.get("createdOn") or "")[:10], "id": n["newsletterId"], "typ": "automat",
-                  "liczy_przychod": "ecommerce_tracking" in (n.get("flags") or "")})
+                  "liczy_przychod": "ecommerce_tracking" in (n.get("flags") or [])})
         m["problemy"] = problemy_maila(m)
         D["maile_automatow"].append(m)
     D["maile_automatow"].sort(key=lambda x: -ile(x["wyslane"]))
@@ -657,7 +678,7 @@ def main():
             continue  # zaplanowane na przyszłość
         m = stat_maila(gr, n["newsletterId"])
         m.update({"nazwa": n.get("name"), "temat": czysc(n.get("subject")), "wyslany": n["sendOn"][:10],
-                  "liczy_przychod": "ecommerce_tracking" in (n.get("flags") or "")})
+                  "liczy_przychod": "ecommerce_tracking" in (n.get("flags") or [])})
         m["problemy"] = problemy_maila(m)
         D["newslettery"].append(m)
 
@@ -903,15 +924,16 @@ def sekcja_miejsc_zapisu(D):
             continue
         L += [naglowek, "|" + "---|" * (naglowek.count("|") - 1)]
         for x in P["pozycje"][:20]:
-            odsetek = "—" if x["odslony"] == 0 else BRAK if x["konwersja_proc"] is None else f(x["konwersja_proc"], "")
+            odsetek = "—" if x["odslony"] == 0 or x["sam_przycisk"] else BRAK if x["konwersja_proc"] is None else f(x["konwersja_proc"], "")
             if klucz == "popupy":
-                klik = "—" if x["odslony"] == 0 else BRAK if x["klikniecia_proc"] is None else f(x["klikniecia_proc"])
+                klik = "—" if x["odslony"] == 0 or (x["klikniecia_proc"] is None and ile(x["zapisy"]) > 0) else BRAK if x["klikniecia_proc"] is None else f(x["klikniecia_proc"])
                 L.append(f"| {x['nazwa']} | {x['typ'] or BRAK} | {tak_nie(x['opublikowany'])} | {zl(x['odslony'])} | {zl(x['zapisy'])} | {odsetek} | {klik} | {', '.join(x['uwagi'])} |")
             else:
                 L.append(f"| {x['nazwa']} | {tak_nie(x['opublikowany'])} | {zl(x['odslony'])} | {zl(x['zapisy'])} | {odsetek} | {', '.join(x['uwagi'])} |")
         if len(P["pozycje"]) > 20:
             L += ["", f"W tabeli jest 20 z {len(P['pozycje'])} — najpierw opublikowane, od najczęściej oglądanych."]
-        L += ["", f"Liczby z okresu audytu (ostatnie {D['okno_dni']} dni). „Mało zapisów” to mniej niż 1 zapis na 100 odsłon przy co najmniej {MIN_ODWIEDZIN_FORMULARZA} odsłonach — orientacyjna granica z praktyki.", ""]
+        L += ["", f"Liczby z okresu audytu (ostatnie {D['okno_dni']} dni). „Mało zapisów” to mniej niż 1 zapis na 100 odsłon przy co najmniej {MIN_ODWIEDZIN_FORMULARZA} odsłonach — orientacyjna granica z praktyki."
+              + (" „Kliknięcia” dotyczą pop-upów z przyciskiem; przy pop-upach z zapisem GetResponse ich nie liczy." if klucz == "popupy" else ""), ""]
     return L
 
 

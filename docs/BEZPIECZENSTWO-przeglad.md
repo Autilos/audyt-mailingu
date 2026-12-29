@@ -11,7 +11,7 @@ Zasada: **zero danych osobowych kontaktów i kupujących — tylko statystyki.**
 | MailerLite: sklepy | Częściowo: obiekt sklepu może mieć dane dostępowe do sklepu (`access_data`, np. klucze WooCommerce) i grupę. Leżały w pamięci na dysku. | Sito: zostaje identyfikator sklepu (potrzebny do raportu sprzedaży), nazwa, platforma, włączony, wewnętrzny, waluta. |
 | MailerLite: raport sprzedaży sklepu (`/ecommerce/shops/{id}/reports/stats`, od v0.3.5) | Nie: sprawdzone na żywym koncie 23.11.2026 (wypisana tylko struktura, bez wartości) — `data.ecommerce`: liczba zamówień, przychód, średnie zamówienie (liczby); `data.series`: dzień po dniu data i liczby zamówień i przychodu z kampanii i z automatów. Żadnych pól o kupujących. Okres `start_date`–`end_date` wymagany, najwyżej 365 dni. | Ścieżka w spisie dozwolonych tylko z identyfikatorem z cyfr. Sito przepuszcza wyłącznie liczby (tekst, słownik albo lista w tych polach odpadają); data dnia i każde inne pole są odrzucane. Test z doklejonymi fikcyjnymi danymi kupującego (`tests/test_v035.py`). |
 | MailerLite: sprzedaż automatu (`/automations/{id}/monthly-totals/ecommerce`) i kroki automatu (`/automations/{id}/steps/run-counts`), od v0.5.0 | Według dokumentacji nie: same liczby, identyfikator kroku i temat najlepszego maila. **Na żywym koncie jeszcze niesprawdzone.** Obok są ścieżki z danymi osób: `/activity/…/subscribers` i `/order-activity`. | Dozwolone tylko te dwie, z identyfikatorem z cyfr; sąsiednie zablokowane i sprawdzane testem. Sito: liczby i identyfikator kroku, temat najlepszego maila odrzucany. |
-| GetResponse: pop-upy (`/popups`) i strony docelowe (`/lps`), od v0.5.0 | Według dokumentacji nie: nazwa, status, typ i liczby odsłon, wizyt i zapisów. **Na żywym koncie jeszcze niesprawdzone.** | Dozwolone tylko listy, bez podglądu pojedynczej pozycji. Sito: nazwa (z ukrywaniem adresów i telefonów), status, typ i liczby. |
+| GetResponse: pop-upy (`/popups`) i strony docelowe (`/lps`), od v0.5.0 | Nie: sprawdzone na żywym koncie 29.12.2026 (same nazwy pól i typy, bez wartości) — identyfikator, nazwa, status, typ, daty, adresy podglądu i strony oraz liczby w `statistics`. Żadnych pól o kontaktach. | Dozwolone tylko listy, bez podglądu pojedynczej pozycji. Sito: nazwa (z ukrywaniem adresów i telefonów), status, typ i liczby. |
 | MailerLite: grupy, formularze, ustawienia e-commerce | Nie (liczby i nazwy). | Sito i tak je przycina. |
 | GetResponse: zamówienia | Częściowo: pola numer, kwota, data, status i identyfikator przypisanego kontaktu; identyfikator leżał w pamięci na dysku. | Od v0.3.6 identyfikator zamienia się od razu na „jest / nie ma”. |
 | GetResponse: adresy nadawcy | Częściowo: pełny adres i nazwa nadawcy (np. imię właściciela) leżały w pamięci na dysku; raport pokazywał tylko domenę. | Sito: z adresu zostaje sama domena już w pamięci. |
@@ -88,12 +88,14 @@ Dodatkowo, poza listą przeglądu: pola słownikowe (status, waluta, platforma, 
 ## Dodane po sprawdzeniu na żywym API
 
 - v0.3.5: raport sprzedaży sklepu MailerLite `GET /ecommerce/shops/{id}/reports/stats?start_date=…&end_date=…` ([dokumentacja](https://developers.mailerlite.com/ecommerce/shops)) — po sprawdzeniu struktury odpowiedzi na żywym koncie (same nazwy pól i typy, bez wartości, zgodnie z `CLAUDE.md`). Pojedyncze zamówienia (`/orders`) nadal zablokowane.
+- v0.5.0: GetResponse `GET /popups` i `GET /lps` ([dokumentacja](https://apireference.getresponse.com/)) — kształt odpowiedzi sprawdzony na żywym koncie 29.12.2026. Daty `stats[from]` i `stats[to]` API przyjmuje tylko jako samą datę (`2026-12-29`); z godziną odpowiada błędem 400, choć dokumentacja mówi „date-time”.
 
 ## Dodane na podstawie dokumentacji — do potwierdzenia na żywym API
 
-Zasada projektu mówi: najpierw żywe API, potem lista dozwolonych. Tych czterech ścieżek (v0.5.0) nie sprawdziliśmy na żywym koncie; znamy je z dokumentacji. Gdyby odpowiedź zawierała coś więcej, sito i tak to odrzuci, zanim cokolwiek trafi na dysk — sprawdza to test „kanarek”.
+Zasada projektu mówi: najpierw żywe API, potem lista dozwolonych. Tych dwóch ścieżek MailerLite (v0.5.0) nie sprawdziliśmy na żywym koncie; znamy je z dokumentacji. Gdyby odpowiedź zawierała coś więcej, sito i tak to odrzuci, zanim cokolwiek trafi na dysk — sprawdza to test „kanarek”.
 
 - MailerLite `GET /automations/{id}/monthly-totals/ecommerce` i `GET /automations/{id}/steps/run-counts` ([dokumentacja](https://developers.mailerlite.com/)).
-- GetResponse `GET /popups` i `GET /lps` ([dokumentacja](https://apireference.getresponse.com/)).
 
-Do sprawdzenia przy pierwszym audycie prawdziwego konta: czy odpowiedź ma kształt z dokumentacji, jaki kod błędu wraca bez uprawnień albo bez modułu w planie, za jaki okres MailerLite liczy przejścia przez kroki, czy GetResponse przyjmuje daty `stats[from]` i `stats[to]` w wysyłanym formacie i czy sprzedaż automatów zgadza się z panelem.
+Do sprawdzenia przy pierwszym audycie prawdziwego konta MailerLite: kształt odpowiedzi, kod błędu bez uprawnień albo bez modułu w planie, okres, za jaki liczone są przejścia przez kroki, i zgodność sprzedaży automatów z panelem.
+
+Niepotwierdzone pozostaje też miejsce liczb w `GET /forms` (GetResponse): klucze użyte do sprawdzenia nie miały dostępu do formularzy (kod 403). Skrypt przyjmuje oba układy: `statistics` z dokumentacji i główny poziom.

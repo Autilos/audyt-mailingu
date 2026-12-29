@@ -185,8 +185,8 @@ GR_ODPOWIEDZI = [
      lambda q: {"L1": [{"createdOn": WCZORAJ, "import": 3, "api": 20, "forms": 17, "summary": 40}]}),
     (r"^/campaigns/statistics/removals$", "/campaigns/statistics/removals",
      lambda q: {"L1": [{"createdOn": WCZORAJ, "unsubscribe": 4, "bounce": 1, "summary": 5}]}),
-    (r"^/forms$", "/forms", lambda q: [{"formId": "F1", "name": "Formularz w stopce", "status": "enabled", "visitors": 900,
-                                         "uniqueVisitors": 800, "subscribed": 4, "subscriptionRate": 0.4, "createdOn": "2025-01-01"}]),
+    (r"^/forms$", "/forms", lambda q: [{"formId": "F1", "name": "Formularz w stopce", "status": "enabled", "createdOn": "2025-01-01",
+                                         "statistics": {"visitors": 900, "uniqueVisitors": 800, "subscribed": 4, "subscriptionRate": 0.4}}]),
     (r"^/popups$", "/popups", lambda q: [{"popupId": "ce84fabc-1349", "href": "https://api.getresponse.com/v3/popups/ce84fabc-1349",
                                            "name": "Pop-up z rabatem", "status": "published", "type": "popup",
                                            "thumbnailUrl": "https://obrazek.example/1.png", "createdAt": "2025-01-01T10:00:00", "updatedAt": None,
@@ -211,7 +211,7 @@ GR_ODPOWIEDZI = [
           "flags": ["ecommerce_tracking"], "createdOn": "2025-01-01T10:00:00+0000"}]
         if q.get("query[type]") == "automation" else
         [{"newsletterId": "NB1", "name": "Nowości", "subject": "Nowe herbaty", "status": "sent",
-          "flags": ["ecommerce_tracking"], "sendOn": WCZORAJ + "T10:00:00+0000"}])),
+          "flags": "openrate,clicktrack,ecommerce_tracking", "sendOn": WCZORAJ + "T10:00:00+0000"}])),
     (r"^/newsletters/[A-Za-z0-9]+/statistics$", "/newsletters/{id}/statistics", lambda q: _stat_gr(600)),
     (r"^/newsletters/[A-Za-z0-9]+$", "/newsletters/{id}", lambda q: {
         "subject": "Witaj w sklepie", "content": {"html": "<p>Dzień dobry [[firstname]]! Kod WITAJ10 −10%. Kup teraz.</p>",

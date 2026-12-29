@@ -170,12 +170,27 @@ class BrakDanychGR(unittest.TestCase):
         self.assertEqual(G.problemy_maila(m), [])
 
     def test_brak_liczby_wyslanych_to_nie_nigdy_nie_wyslany(self):
-        for d in (None, [], {}, [None], [{"sent": None}]):
+        for d in (None, {}, [None], [{}], [{"sent": None}]):
             m = dict(G.wyniki_ze_statystyk(d), liczy_przychod=True)
             self.assertIsNone(m["wyslane"])
             self.assertEqual(G.problemy_maila(m), ["API nie podało liczby wysłanych"])
-        zero = dict(G.wyniki_ze_statystyk([{"sent": 0}]), liczy_przychod=True)
-        self.assertEqual((G.problemy_maila(zero), G.fm(zero, "wypisy_proc")), (["nigdy nie wysłany"], "—"))
+        for d in ([{"sent": 0}], []):  # pusta lista = prawdziwe API przy mailu, który nigdy nie wyszedł
+            zero = dict(G.wyniki_ze_statystyk(d), liczy_przychod=True)
+            self.assertEqual((G.problemy_maila(zero), G.fm(zero, "wypisy_proc")), (["nigdy nie wysłany"], "—"))
+
+    def test_flagi_po_przecinku(self):
+        """Prawdziwe API: newslettery mają flagi w jednym tekście, autorespondery jako listę."""
+        for flagi, sledzi in (("openrate,clicktrack,ecommerce_tracking", True), ("openrate, ecommerce_tracking", True), ("openrate,clicktrack", False),
+                              ("", False), (None, False), (["clicktrack", "ecommerce_tracking"], True)):
+            for s in ("/newsletters", "/autoresponders"):
+                d = G.przytnij_odpowiedz(s, [{"flags": flagi}])
+                self.assertEqual("ecommerce_tracking" in d[0]["flags"], sledzi, (s, flagi))
+        self.assertEqual(G.przytnij_odpowiedz("/newsletters", [{"flags": "Jan Kanarek,kanarek@example.com,openrate"}])[0]["flags"], ["openrate"])
+        nl = [{"newsletterId": "N1", "name": "A", "subject": "A", "status": "enabled", "flags": "openrate,clicktrack,ecommerce_tracking",
+               "sendOn": WCZORAJ + "T09:00:00+0000"}]
+        md, _, _ = audyt_gr(ApiGR({"/newsletters": nl, "/newsletters/N1/statistics": [{"sent": 500, "uniqueHumanClicked": 20, "unsubscribed": 0}]}))
+        self.assertIn("Ze śledzeniem e-commerce: 1 z 1", md)
+        self.assertNotIn("bez śledzenia e-commerce |", md)
 
     def test_suma_pola(self):
         self.assertIsNone(G.suma_pola(None, "x"))
@@ -247,13 +262,13 @@ class PelnyAudytGR(unittest.TestCase):
 
     def test_popupy_i_strony_w_raporcie(self):
         api = ApiGR({"/popups": [
-            {**OSOBA, "popupId": "p", "name": "Słaby", "status": "published", "type": "popup", "statistics": {**OSOBA, "views": 1000, "leads": 5, "ctr": 2}},
+            {**OSOBA, "popupId": "p", "name": "Słaby", "status": "published", "type": "popup", "statistics": {**OSOBA, "views": 1000, "leads": 5, "ctr": 0}},
             {"popupId": "r", "name": "Martwy", "status": "published", "type": "inline", "statistics": {"views": 0, "leads": 0, "ctr": 0}},
             {"popupId": "q", "name": "Bez liczb", "status": "published", "type": "popup"}],
             "/lps": [{"lpsId": "l", "name": "Poradnik", "status": "published", "statistics": {"visits": 1000, "leads": 4, "subscriptionRate": 0}},
                      {"lpsId": "k", "name": "Stara", "status": "unpublished", "statistics": {"visits": 900, "leads": 0, "subscriptionRate": 0}}]})
         md, _, wszystko = audyt_gr(api, "--dni", "30")
-        self.assertIn("| Słaby | wyskakujący | tak | 1 000 | 5 | 0,5 | 2,0% | mało zapisów (0,5%) |", md)
+        self.assertIn("| Słaby | wyskakujący | tak | 1 000 | 5 | 0,5 | — | mało zapisów (0,5%) |", md)
         self.assertIn(f"| Bez liczb | wyskakujący | tak | {BRAK} | {BRAK} | {BRAK} | {BRAK} |  |", md)
         self.assertIn("| Poradnik | tak | 1 000 | 4 | 0,4 | mało zapisów (0,4%) |", md)  # z liczb, nie z zaokrąglonego 0 z API
         self.assertIn("| Stara | nie | 900 | 0 | 0,0 |  |", md)  # nieopublikowana — bez uwagi
@@ -263,8 +278,29 @@ class PelnyAudytGR(unittest.TestCase):
             self.assertNotIn(zle, wszystko)
         for s in ("/popups", "/lps"):
             q = next(q for x, q in api.zapytania if x == s)
-            self.assertEqual(q["stats[from]"][:10], (DZIS - dt.timedelta(days=30)).isoformat())
-            self.assertEqual(q["stats[to]"][:10], DZIS.isoformat())
+            # sama data: z godziną prawdziwe API odpowiada 400
+            self.assertEqual((q["stats[from]"], q["stats[to]"]), ((DZIS - dt.timedelta(days=30)).isoformat(), DZIS.isoformat()))
+
+    def test_popup_z_samym_przyciskiem_nie_jest_slabym_formularzem(self):
+        def popup(nazwa, ctr):
+            return {"popupId": nazwa, "name": nazwa, "status": "published", "type": "popup", "statistics": {"views": 9000, "leads": 0, "ctr": ctr}}
+        md, D, _ = audyt_gr(ApiGR({"/popups": [popup("Przycisk", 20.2541), popup("Zapis", 0)]}))
+        self.assertRegex(md, r"\| Przycisk \| wyskakujący \| tak \| 9 000 \| 0 \| — \| 20,25% \| sam przycisk, bez zapisu — oceniaj po kliknięciach \|")
+        self.assertIn("| Zapis | wyskakujący | tak | 9 000 | 0 | 0,0 | 0,0% | mało zapisów (0,0%) |", md)
+        self.assertIn("Popraw formularz z niską konwersją** (Zapis)", md)
+
+    def test_formularze_liczby_w_statistics_albo_na_glownym_poziomie(self):
+        for rate in (0.005, 0.5, None):  # ułamek, procent albo brak — konwersję liczymy sami
+            liczby = {"visitors": 2000, "uniqueVisitors": 1500, "subscribed": 10, "subscriptionRate": rate}
+            for f in ({"statistics": {**OSOBA, **liczby}}, liczby):
+                md, _, wszystko = audyt_gr(ApiGR({"/forms": [{**OSOBA, "formId": "F", "name": "Stopka", "status": "published", **f}]}))
+                self.assertIn("| Stopka | published | 2 000 | 10 | 0,5% | niska konwersja (0,5%) |", md)
+                for zle in ZAKAZANE:
+                    self.assertNotIn(zle, wszystko)
+
+    def test_formularze_bez_liczb_to_brak_danych(self):
+        md, _, _ = audyt_gr(ApiGR({"/forms": [{"formId": "F", "name": "Stopka", "status": "published", "statistics": {}}]}))
+        self.assertIn(f"| Stopka | published | {BRAK} | {BRAK} | {BRAK} |  |", md)
 
 
 class SprzedazAutomatow(unittest.TestCase):
