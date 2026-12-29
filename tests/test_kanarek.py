@@ -143,7 +143,7 @@ def dodatkowe_pola(K, system, sciezka, pole):
 
 # Pola, w których kanarka NIE dopisujemy: identyfikatory (trafiają do ścieżki zapytania) i link do kolejnej strony.
 ID = {"campaignId", "workflowId", "newsletterId", "autoresponderId", "shopId", "formId", "fromFieldId", "orderId",
-      "contactId", "id", "parent_id", "next"}
+      "contactId", "id", "parent_id", "step_id", "next"}
 # W przebiegu „opisowym” zostają też nietknięte statusy, typy i daty, żeby przeszły wszystkie gałęzie kodu.
 STRUKTURA = ID | {"status", "type", "unit", "platform", "currency", "isActive", "isDefault", "createdOn", "sendOn",
                   "dateStart", "created_at", "finished_at", "started_at", "scheduled_for", "processedAt", "flags",
@@ -187,6 +187,13 @@ GR_ODPOWIEDZI = [
      lambda q: {"L1": [{"createdOn": WCZORAJ, "unsubscribe": 4, "bounce": 1, "summary": 5}]}),
     (r"^/forms$", "/forms", lambda q: [{"formId": "F1", "name": "Formularz w stopce", "status": "enabled", "visitors": 900,
                                          "uniqueVisitors": 800, "subscribed": 4, "subscriptionRate": 0.4, "createdOn": "2025-01-01"}]),
+    (r"^/popups$", "/popups", lambda q: [{"popupId": "ce84fabc-1349", "href": "https://api.getresponse.com/v3/popups/ce84fabc-1349",
+                                           "name": "Pop-up z rabatem", "status": "published", "type": "popup",
+                                           "thumbnailUrl": "https://obrazek.example/1.png", "createdAt": "2025-01-01T10:00:00", "updatedAt": None,
+                                           "statistics": {"views": 900, "uniqueVisitors": 800, "leads": 4, "ctr": 1.2}}]),
+    (r"^/lps$", "/lps", lambda q: [{"lpsId": "ce84fabc-1350", "name": "Poradnik za zapis", "status": "published",
+                                    "domainUrl": "poradnik.example", "thumbnailUrl": "https://obrazek.example/2.png", "isChatsEnabled": "true",
+                                    "createdAt": "2025-01-01T10:00:00", "statistics": {"visits": 700, "leads": 3, "subscriptionRate": 0}}]),
     (r"^/from-fields$", "/from-fields", lambda q: [{"fromFieldId": "FF1", "email": "sklep@herbaciarnia.example",
                                                      "name": "Herbaciarnia", "isActive": "true", "isDefault": "true",
                                                      "domain": {"status": "confirmed", "DKIMWarning": "", "hasDMARCWarning": "false"}}]),
@@ -271,7 +278,16 @@ ML_ODPOWIEDZI = [
                    "email": {"subject": "Jak parzyć herbatę", "content": {"html": "<p>Poradnik: temperatura i czas.</p>"},
                              "stats": _staty_ml(280)}}]}],
         "links": {"next": None}}),
+    (r"^/automations/[0-9]+/monthly-totals/ecommerce$", "/automations/{id}/monthly-totals/ecommerce", lambda q: {"data": {
+        "ecommerce": {"orders_count": 2, "revenue": "200.00", "average_order_value": 100, "conversion_rate": "0.7%"},
+        "best_performing_email": {"id": "9", "name": "Mail powitalny", "subject": "Witaj!", "from": "sklep@herbaciarnia.example",
+                                  "from_name": "Herbaciarnia", "plain_text": "Dzień dobry", "content": "<p>Dzień dobry</p>"}}}),
+    (r"^/automations/[0-9]+/steps/run-counts$", "/automations/{id}/steps/run-counts", lambda q: {"data": [
+        {"step_id": "e1", "completed_step_runs": 300, "in_queue_step_runs": 0},
+        {"step_id": "d1", "completed_step_runs": 280, "in_queue_step_runs": 20},
+        {"step_id": "e2", "completed_step_runs": 280, "in_queue_step_runs": 0}]}),
     (r"^/campaigns$", "/campaigns", lambda q: {"data": [{
+        "stats": _staty_ml(900),
         "id": "4", "name": "Nowości", "finished_at": WCZORAJ + " 09:00:00", "started_at": WCZORAJ + " 08:00:00",
         "scheduled_for": WCZORAJ + " 08:00:00", "settings": {"ecommerce_tracking": True},
         "emails": [{"subject": "Nowe herbaty", "from": "sklep@herbaciarnia.example", "stats": _staty_ml(900)}]}],
@@ -325,7 +341,7 @@ def tekst_pdf(pdf):
 GRANICA_NAZW = {
     "getresponse": {"/campaigns": {"[].name"}, "/workflow": {"[].name"}, "/workflow/{id}": {"name"},
                     "/newsletters": {"[].name", "[].subject"}, "/autoresponders": {"[].name", "[].subject"},
-                    "/forms": {"[].name"}, "/shops": {"[].name"}},
+                    "/forms": {"[].name"}, "/popups": {"[].name"}, "/lps": {"[].name"}, "/shops": {"[].name"}},
     "mailerlite": {"/groups": {"data[].name"}, "/forms/{typ}": {"data[].name"}, "/ecommerce/shops": {"data[].name"},
                    "/automations": {"data[].name", "data[].warnings[]", "data[].warnings[].message",
                                     "data[].steps[].subject", "data[].steps[].email.subject"},

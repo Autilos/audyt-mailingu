@@ -2,7 +2,8 @@
 
 Bez klucza i bez internetu. Dane wymyślone tak, żeby raport pokazał wszystkie funkcje audytu:
 seria powitalna z samych rabatów, brak porzuconego koszyka, automat, przez który nikt nie przechodzi,
-mail bez śledzenia sprzedaży, nadawca w darmowej poczcie, dobre i słabe wyniki maili, formularz z niską konwersją.
+mail bez śledzenia sprzedaży, nadawca w darmowej poczcie, dobre i słabe wyniki maili, formularz z niską konwersją,
+pop-up i strona zapisu z małą liczbą zapisów, newsletter bez liczby kliknięć („brak danych”, nie 0).
 """
 import datetime as dt
 
@@ -49,7 +50,7 @@ NEWSLETTERY = [
     ("B1", 4, "Zimowe herbaty rozgrzewające — nowości", True, (5120, 1210, 168, 7, 0)),
     ("B2", 11, "Jak wybrać herbatę na wieczór — krótki poradnik", True, (5090, 1340, 214, 4, 0)),
     ("B3", 18, "Tylko dziś −20% na wszystko", True, (5075, 980, 21, 41, 3)),
-    ("B4", 25, "Nowa dostawa zielonych herbat", False, (5040, 1020, 96, 6, 0)),
+    ("B4", 25, "Nowa dostawa zielonych herbat", False, (5040, 1020, None, 6, 0)),
     ("B5", 39, "Black Week w herbaciarni", True, (5010, 1150, 140, 12, 1)),
     ("B6", 53, "Herbata a kawa — porównanie", True, (4990, 1090, 120, 5, 0)),
 ]
@@ -68,9 +69,26 @@ FORMULARZE = [
 ]
 
 
+POPUPY = [
+    {"name": "Koło rabatowe na stronie głównej", "status": "published", "type": "popup",
+     "statistics": {"views": 6240, "uniqueVisitors": 5010, "leads": 203, "ctr": 4.1}},
+    {"name": "Wyjście ze strony — darmowa próbka", "status": "published", "type": "popup",
+     "statistics": {"views": 3180, "uniqueVisitors": 2760, "leads": 14, "ctr": 0.9}},
+    {"name": "Zapis pod artykułem", "status": "unpublished", "type": "inline",
+     "statistics": {"views": 0, "uniqueVisitors": 0, "leads": 0, "ctr": 0}},
+]
+
+STRONY_ZAPISU = [
+    {"name": "Poradnik: jak parzyć herbatę", "status": "published", "statistics": {"visits": 860, "leads": 241, "subscriptionRate": 28}},
+    {"name": "Konkurs jesienny", "status": "published", "statistics": {"visits": 1420, "leads": 9, "subscriptionRate": 1}},
+    {"name": "Klub herbaciany", "status": "published", "statistics": {"visits": 130}},
+]
+
+
 def _stat(sent, opened, clicked, unsub, compl):
-    return [{"sent": sent, "uniqueHumanOpened": opened, "uniqueHumanClicked": clicked, "unsubscribed": unsub,
-             "complaints": compl, "bounced": round(sent * 0.004), "timeInterval": "total"}]
+    s = {"sent": sent, "uniqueHumanOpened": opened, "uniqueHumanClicked": clicked, "unsubscribed": unsub,
+         "complaints": compl, "bounced": round(sent * 0.004), "timeInterval": "total"}
+    return [{k: v for k, v in s.items() if v is not None}]  # None = API nie podało tej liczby
 
 
 def _zamowienia():
@@ -90,7 +108,7 @@ class PokazGR:
         self.niedostepne = []
         self.ostrzezenia = []
 
-    def get(self, sciezka, params=None, opcjonalny=False):
+    def get(self, sciezka, params=None, opcjonalny=False, dodatek=False):
         self.zapytan += 1
         p = params or {}
         if sciezka == "/campaigns":
@@ -105,6 +123,10 @@ class PokazGR:
             return {"L1": {"total": {"unsubscribe": 71, "bounce": 12, "api": 4}}}, {}
         if sciezka == "/forms":
             return FORMULARZE, {}
+        if sciezka == "/popups":
+            return POPUPY, {}
+        if sciezka == "/lps":
+            return STRONY_ZAPISU, {}
         if sciezka == "/from-fields":
             return NADAWCY, {}
         if sciezka == "/workflow":
@@ -137,6 +159,6 @@ class PokazGR:
             return {"currency": "PLN", "timeSeries": [{"revenue": 3920.5, "orders": 31}]}, {}
         return None, {"_404": True}
 
-    def wszystkie(self, sciezka, params=None, per_page=100, max_stron=50, opcjonalny=False):
+    def wszystkie(self, sciezka, params=None, per_page=100, max_stron=50, opcjonalny=False, dodatek=False):
         d, _ = self.get(sciezka, params, opcjonalny)
         return d or []

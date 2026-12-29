@@ -12,16 +12,19 @@ Obsługuje **GetResponse** i **MailerLite**.
 
 - Czy masz automaty, które powinien mieć każdy sklep: powitanie, porzucony koszyk, po zakupie, drugi zakup, reaktywacja nieaktywnych klientów.
 - Czy automaty naprawdę działają — czy ktoś przez nie przechodzi (częsty problem: automat „włączony”, a od miesięcy nikt do niego nie wszedł).
+- Przejścia przez kroki automatów (MailerLite): ile razy odbiorcy przeszli przez każdy krok i ile osób teraz przy nim czeka.
 - Wyniki każdego maila: kliknięcia, otwarcia, wypisy, skargi na spam, odbicia. W GetResponse otwarcia i kliknięcia są liczone bez botów (pola „ludzkie” z API). W MailerLite otwarcia są surowe (z automatycznymi otwarciami, np. Apple Mail), dlatego tam liczą się kliknięcia.
 - Jak często wysyłasz newslettery i czy nie męczysz bazy.
-- Czy sklep w ogóle przesyła zamówienia do systemu mailingowego i ilu kupujących nie trafia do bazy (GetResponse). W MailerLite: ile zamówień i jaki przychód sklep przesłał w okresie audytu i ile z tego przypisano do maili — osobno kampanie i automaty — z raportu zbiorczego sklepu, bez pojedynczych zamówień.
+- Czy sklep w ogóle przesyła zamówienia do systemu mailingowego i ilu kupujących nie trafia do bazy (GetResponse). W MailerLite: ile zamówień i jaki przychód sklep przesłał w okresie audytu i ile z tego przypisano do maili — osobno kampanie i automaty — z raportu zbiorczego sklepu, bez pojedynczych zamówień. Do tego zamówienia i przychód **każdego automatu** osobno.
 - Czy maile mają włączone śledzenie e-commerce (przypisywanie sprzedaży do maila).
 - **Serię powitalną**: ile maili, w jakie dni, czy działa, i czy każdy mail jest sprzedażowy, wartościowy czy mieszany (ocena po słowach i elementach maila (kod, procent, ceny, przyciski) — może się pomylić; przy każdym mailu podany powód).
-- **Formularze zapisu**: wyświetlenia, zapisy i konwersja każdego formularza.
+- **Formularze zapisu**: wyświetlenia, zapisy i konwersja każdego formularza. W GetResponse także **pop-upy i strony zapisu**: odsłony, zapisy i ile zapisów wypada na 100 odsłon.
 - **Zdrowie bazy**: przyrost i odpływ kontaktów w okresie audytu, źródła zapisów i powody usunięć (GetResponse); stan grup — aktywni, wypisani, odbicia, spam (MailerLite).
 - **Dostarczalność** (GetResponse): czy domena nadawcy jest potwierdzona i czy są ostrzeżenia DKIM albo DMARC.
 - **Przychód widziany przez GetResponse** i — jeśli podasz dane sklepu — porównanie z nimi.
 - **Twój sklep na tle branży**: newsletterów tygodniowo, maili w serii powitalnej, podwójne potwierdzenie zapisu i odsetek newsletterów z rabatem w temacie — na tle innych polskich sklepów z [porównywarki newsletterów](https://marketingkrokpokroku.pl/porownywarka-newsletterow/) (same liczby zbiorcze, bez nazw sklepów; dane są w repozytorium, więc działa też bez internetu). Gdy w Twojej branży jest mniej niż 5 sklepów, porównanie jest ze wszystkimi sklepami. Czego nie da się policzyć z API, jest oznaczone „brak danych”.
+
+Gdy system mailowy nie poda jakiejś liczby albo klucz nie ma do niej dostępu, raport pisze „brak danych” — nigdy zero — a audyt idzie dalej.
 
 Wynik: raport po polsku — najpierw najważniejsze problemy, potem **rekomendacje w kolejności wykonania** (tylko do tego, co wykryto), potem szczegóły. Raport można zamienić na PDF: `python3 skills/audyt-getresponse/scripts/raport_pdf.py audyt-getresponse.md` (potrzebny Chrome, Chromium albo Edge; bez nich powstaje HTML do wydrukowania).
 

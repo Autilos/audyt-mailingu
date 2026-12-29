@@ -57,10 +57,10 @@ Only what's in the report:
 
 - names of lists (groups) and the number of contacts on each — without the contacts themselves,
 - contacts gained and lost during the audit period, signup sources and removal reasons (numbers only),
-- names of automations, whether they're on, and how many people went through them,
+- names of automations, whether they're on, and how many people went through them; in MailerLite also the number of passes through each step and the orders and revenue of each automation (numbers only),
 - email subjects and their results: sent, opens, clicks, unsubscribes, spam complaints, bounces,
 - for the welcome series: whether each email is sales-driven, value-driven or mixed, with a short reason (e.g. "discount code, percentage") — the email body itself doesn't go into the report,
-- names of signup forms, their views, signups and conversion rate,
+- names of signup forms, their views, signups and conversion rate; in GetResponse also popups and landing pages,
 - the store name, currency, number of orders and revenue in the audit period, and how many orders have no linked contact,
 - in GetResponse: the domain of the sender address (e.g. "@yourstore.com", without the part before "@") and warnings about its settings,
 - whether emails have sales tracking turned on.

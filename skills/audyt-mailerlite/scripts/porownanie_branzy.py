@@ -128,8 +128,10 @@ def _seria(grupy, brak):
     if not grupy:
         return None, brak
     g = max(grupy, key=lambda g: sum(m.get("wyslane") or 0 for m in g["maile"]))
-    return sum(1 for m in g["maile"] if m.get("wlaczony") and (m.get("wyslane") or 0) > 0
-               and (m.get("dzien") is None or m["dzien"] <= DNI_SERII)), None
+    wlaczone = [m for m in g["maile"] if m.get("wlaczony") and (m.get("dzien") is None or m["dzien"] <= DNI_SERII)]
+    if any(m.get("wyslane", 0) is None for m in wlaczone):
+        return None, "API nie podało, ile maili serii wysłano"
+    return sum(1 for m in wlaczone if (m.get("wyslane") or 0) > 0), None
 
 
 def _konto(D, maile, seria, podwojne, uwaga_podwojne, bez_daty=0):

@@ -100,6 +100,8 @@ Jak czytać wyniki:
 | Wypisy > 0,5% na wysyłkę | Treść lub częstotliwość męczy odbiorców | Rzadziej, lepiej dobrany segment |
 | Skargi na spam ≥ 0,3% (powyżej 0,1% — ostrzeżenie) | Google wymaga od nadawców masowych poniżej 0,3% i zaleca poniżej 0,1% | Pilne: segmentacja, łatwiejszy wypis, czyszczenie bazy |
 | Kliknięcia < 0,5% | Mail praktycznie nic nie robi | Zmień ofertę/temat albo wyłącz |
+| Pop-up albo strona zapisu: „mało zapisów” | Mniej niż 1 zapis na 100 odsłon lub wizyt w okresie audytu | Sprawdź korzyść za zapis, liczbę pól i moment pokazania |
+| „brak danych” | API nie podało tej liczby albo klucz lub plan nie daje do niej dostępu | To nie zero — nie wyciągaj wniosków; liczbę sprawdź w panelu |
 
 ### Twój sklep na tle branży
 
@@ -130,4 +132,5 @@ Zasady:
 - API nie pokazuje warunków, opóźnień ani rozgałęzień automatów i nie łączy maila z automatem.
 - Przypisany przychód per automat jest tylko w panelu (kolumna „Przypisany przychód” na liście automatów).
 - Oficjalny MCP GetResponse (`mcp.getresponse.com`) nie widzi automatów ani zamówień — dlatego ten skill używa API.
+- Pop-upy i strony zapisu (`/popups`, `/lps`): kształt odpowiedzi znany z dokumentacji, jeszcze niepotwierdzony na żywym koncie. Bez uprawnień albo bez modułu w planie raport pisze „Brak danych” z powodem i idzie dalej.
 - Limity API: 30 000 zapytań na 10 minut, 80 na sekundę; skrypt robi przerwy i sam czeka po błędzie 429.
