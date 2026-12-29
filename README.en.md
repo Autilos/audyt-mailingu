@@ -6,7 +6,7 @@ Polski: [README.md](README.md)
 
 A Claude Code skill that checks a store's email marketing in a few minutes and tells you plainly what isn't working.
 
-Supports **GetResponse** and **MailerLite**.
+Supports **GetResponse** and **MailerLite**. We checked the new MailerLite parts (automation sales and steps, results of campaigns with several email versions) on demo data and against the documentation, not yet on a real account.
 
 > **The report is in Polish — on purpose.** The tool is built for Polish online stores: the report, the recommendations and the skill's conversation are written for a Polish store owner. An English version of the report is not planned at the moment. This README and the [security FAQ](docs/FAQ-security.en.md) are in English so that anyone can review what the tool does and how it handles data.
 

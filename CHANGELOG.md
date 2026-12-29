@@ -4,17 +4,21 @@
 
 Dokładniejsze liczby i cztery nowe części raportu. Nadal tylko odczyt i zero danych osobowych.
 
+**Masz raport GetResponse z wersji 0.3.4–0.4.2?** Mógł niesłusznie podawać „bez śledzenia e-commerce” przy mailach, które mają je włączone. Po aktualizacji warto zrobić raport jeszcze raz.
+
+Nowe części MailerLite (sprzedaż i kroki automatów, wynik kampanii z kilkoma wersjami maila) sprawdziliśmy na danych pokazowych i dokumentacji, jeszcze nie na prawdziwym koncie.
+
 - **MailerLite, wynik kampanii**: audyt bierze zbiorczy wynik całej kampanii. Wcześniej brał wynik pierwszej wersji maila, więc przy kilku wersjach (test A/B, wersje językowe) liczby nie obejmowały całej kampanii. Gdy MailerLite nie poda wyniku zbiorczego: przy jednej wersji audyt bierze jej wynik i to zaznacza, przy kilku pisze „brak danych”.
 - **„Brak danych” zamiast zera** (GetResponse i MailerLite): gdy API nie poda liczby, raport nie zamienia jej już na 0. Nie pisze też wtedy „nigdy nie wysłany” ani „nikt nie przeszedł” i nie daje z tego powodu rad. Ten sam błąd był w MailerLite (grupy, formularze, automaty, maile, raport sklepu) — też naprawiony.
 - **MailerLite, sprzedaż z każdego automatu**: zamówienia, przychód i średnie zamówienie w okresie audytu, osobno dla każdego sklepu. Automat z wyłączonym liczeniem sprzedaży ma „brak danych”, a nie 0.
 - **MailerLite, przejścia przez kroki automatów**: ile razy odbiorcy przeszli przez każdy krok i ile osób teraz przy nim czeka (włączone automaty, najwyżej 10 tabel).
 - **GetResponse, pop-upy i strony zapisu**: odsłony albo wizyty, zapisy i zapisy na 100 odsłon w okresie audytu. Opublikowane z małą liczbą zapisów trafiają do „Najważniejsze” i do rekomendacji. Pop-up z samym przyciskiem (bez zapisu) nie jest oznaczany jako słaby — ocenia się go po kliknięciach.
-- **GetResponse, śledzenie e-commerce**: od wersji 0.3.4 raport mylnie pisał „bez śledzenia e-commerce” przy newsletterach i mailach automatów, które mają je włączone. API podaje ustawienia maila jednym tekstem po przecinku, a audyt go odrzucał. Naprawione i sprawdzone na prawdziwym koncie. Jeśli Twój raport z wersji 0.3.4–0.4.2 radził włączyć śledzenie, zrób audyt jeszcze raz.
+- **GetResponse, śledzenie e-commerce**: od wersji 0.3.4 raport mylnie pisał „bez śledzenia e-commerce” przy newsletterach i mailach automatów, które mają je włączone. API podaje ustawienia maila jednym tekstem po przecinku, a audyt go odrzucał. Naprawione i sprawdzone na prawdziwym koncie.
 - **GetResponse, klasyczne formularze**: audyt czyta liczby także z pola `statistics`, w którym podaje je dokumentacja, i sam liczy konwersję.
 - Brak uprawnień, brak modułu w planie albo awaria nowej części nie przerywa audytu — w raporcie jest „Brak danych” z powodem.
 - MailerLite: odstęp między zapytaniami (0,55 s) bez zmian, czyli najwyżej ok. 109 na minutę (limit 120); nowe części sprawdzają najwyżej 100 automatów.
 - Prywatność: cztery nowe ścieżki na liście dozwolonych, w sicie i w teście „kanarek”. Sąsiednie ścieżki z danymi osób zablokowane i sprawdzane testem.
-- Sprawdzone na prawdziwym koncie GetResponse: pop-upy i strony zapisu. **Niesprawdzone na prawdziwej odpowiedzi API**: dwie nowe ścieżki MailerLite i miejsce liczb w formularzach GetResponse. Lista rzeczy do potwierdzenia: `docs/BEZPIECZENSTWO-przeglad.md`.
+- Sprawdzone na prawdziwym koncie GetResponse: pop-upy i strony zapisu. Na prawdziwym koncie nie sprawdziliśmy też, gdzie GetResponse podaje liczby klasycznych formularzy. Lista rzeczy do potwierdzenia: `docs/BEZPIECZENSTWO-przeglad.md`.
 - Tryb pokazowy, dokumentacja i testy (`tests/test_v050.py`) uzupełnione; `landing/przykladowy-raport-audyt-mailingu.pdf` wygenerowany na nowo (`--pokaz --dni 90`).
 
 ## 0.4.2 — 2026-12-17

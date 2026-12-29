@@ -62,8 +62,8 @@ DOZWOLONE_SCIEZKI = [re.compile(x) for x in (
     r"^/shops$", r"^/shops/[A-Za-z0-9]+/orders$",
     r"^/statistics/ecommerce/(performance|revenue)$",
     r"^/forms$", r"^/from-fields$",
-    # Od v0.5.0: lista pop-upów i stron zapisu z ich statystykami. Kształt odpowiedzi znany z dokumentacji
-    # (open-api.json), nie z żywego konta — dlatego sito przepuszcza tylko nazwę, stan, typ i liczby.
+    # Od v0.5.0: lista pop-upów i stron zapisu z ich statystykami. Kształt odpowiedzi sprawdzony
+    # na żywym koncie 29.12.2026; sito przepuszcza tylko nazwę, stan, typ i liczby.
     r"^/popups$", r"^/lps$",
 )]
 # Zamówienia: tylko te pola (bez danych kupującego). contactId zamieniamy od razu na „jest / nie ma”.

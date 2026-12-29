@@ -6,7 +6,7 @@ English: [README.en.md](README.en.md)
 
 Skill do Claude Code, który w kilka minut sprawdza e-mail marketing Twojego sklepu i mówi wprost, co nie działa.
 
-Obsługuje **GetResponse** i **MailerLite**.
+Obsługuje **GetResponse** i **MailerLite**. Nowe części MailerLite (sprzedaż i kroki automatów, wynik kampanii z kilkoma wersjami maila) sprawdziliśmy na danych pokazowych i dokumentacji, jeszcze nie na prawdziwym koncie.
 
 ## Co sprawdza
 
