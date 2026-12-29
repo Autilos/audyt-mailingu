@@ -6,7 +6,7 @@ Polski: [README.md](README.md)
 
 A Claude Code skill that checks a store's email marketing in a few minutes and tells you plainly what isn't working.
 
-Supports **GetResponse** and **MailerLite**.
+Supports **GetResponse** and **MailerLite**. We checked the new MailerLite parts (automation sales and steps, results of campaigns with several email versions) on demo data and against the documentation, not yet on a real account.
 
 > **The report is in Polish — on purpose.** The tool is built for Polish online stores: the report, the recommendations and the skill's conversation are written for a Polish store owner. An English version of the report is not planned at the moment. This README and the [security FAQ](docs/FAQ-security.en.md) are in English so that anyone can review what the tool does and how it handles data.
 
@@ -14,16 +14,19 @@ Supports **GetResponse** and **MailerLite**.
 
 - Whether you have the automations every store should have: welcome series, abandoned cart, post-purchase, second purchase, and win-back for inactive customers.
 - Whether those automations actually work — whether anyone is going through them (a common problem: an automation is "on", but nobody has entered it for months).
+- Passes through automation steps (MailerLite): how many times recipients went through each step and how many people are waiting at it now.
 - Results of every email: clicks, opens, unsubscribes, spam complaints, bounces. In GetResponse, opens and clicks exclude bots (the "human" fields from the API). In MailerLite, opens are raw (they include automatic opens, e.g. Apple Mail), so clicks are what counts there.
 - How often you send newsletters and whether you are wearing out your list.
-- Whether the store sends orders to the email platform at all, and how many buyers never make it onto the list (GetResponse). In MailerLite: how many orders and how much revenue the store reported during the audit period, and how much of it was attributed to emails — campaigns and automations separately — taken from the store's summary report, without individual orders.
+- Whether the store sends orders to the email platform at all, and how many buyers never make it onto the list (GetResponse). In MailerLite: how many orders and how much revenue the store reported during the audit period, and how much of it was attributed to emails — campaigns and automations separately — taken from the store's summary report, without individual orders. Plus the orders and revenue of **each automation** separately.
 - Whether emails have e-commerce tracking turned on (attributing sales to an email).
 - **The welcome series**: how many emails, on which days, whether it runs, and whether each email is sales-driven, value-driven or mixed (judged from the words and elements in the email — discount code, percentage, prices, buttons — so it can be wrong; the reason is given next to each email).
-- **Signup forms**: views, signups and conversion rate of every form.
+- **Signup forms**: views, signups and conversion rate of every form. In GetResponse also **popups and landing pages**: views, signups and signups per 100 views.
 - **List health**: contacts gained and lost during the audit period, signup sources and removal reasons (GetResponse); the state of groups — active, unsubscribed, bounced, spam (MailerLite).
 - **Deliverability** (GetResponse): whether the sender domain is verified and whether there are DKIM or DMARC warnings.
 - **Revenue as seen by GetResponse**, and — if you provide your store's figures — a comparison with them.
 - **Your store compared with your industry**: newsletters per week, emails in the welcome series, double opt-in and the share of newsletters with a discount in the subject line — compared with other Polish stores from the [newsletter comparison](https://marketingkrokpokroku.pl/porownywarka-newsletterow/) (aggregate numbers only, no store names; the data ships with the repository, so it works offline). If your industry has fewer than 5 stores, the comparison uses all stores. Anything the API can't provide is marked "no data" (in the report: „brak danych”).
+
+When the email platform doesn't return a number, or the key has no access to it, the report says "no data" („brak danych”) — never zero — and the audit carries on.
 
 The result is a report in Polish: the most important problems first, then **recommendations in the order you should do them** (only for what was actually found), then the details. The report can be turned into a PDF: `python3 skills/audyt-getresponse/scripts/raport_pdf.py audyt-getresponse.md` (needs Chrome, Chromium or Edge; without them you get an HTML file to print).
 

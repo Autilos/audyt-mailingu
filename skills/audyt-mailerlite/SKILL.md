@@ -94,6 +94,9 @@ Najpierw sekcja „Najważniejsze”, szczegóły na prośbę. Dla każdego prob
 | Sklep podłączony, ale 0 zamówień w okresie | Raport sklepu w MailerLite nie ma żadnego zamówienia z okresu audytu — jeśli sklep sprzedawał, integracja najpewniej nie przesyła zamówień | Zapytaj, czy sklep sprzedawał; zrób zamówienie testowe i sprawdź integrację: Integracje → e-commerce |
 | Bez liczenia sprzedaży | Kampania/automat nie przypisuje zamówień do maili | Ustawienia kampanii/automatu → śledzenie e-commerce |
 | Skargi na spam ≥ 0,3% (powyżej 0,1% — ostrzeżenie) | Google wymaga poniżej 0,3% i zaleca poniżej 0,1% | Segmentacja, łatwy wypis, czyszczenie bazy |
+| Automat: „liczenie sprzedaży wyłączone” | MailerLite nie mierzył sprzedaży tego automatu | Ustawienia automatu → śledzenie e-commerce; nie mów, że automat nie sprzedaje |
+| Dużo osób czeka przy kroku | Przy kroku „czekanie” to normalne | Sprawdź automat tylko wtedy, gdy ludzie stoją przy innym kroku |
+| „brak danych” | API nie podało tej liczby albo klucz lub plan nie daje do niej dostępu | To nie zero — nie wyciągaj wniosków; liczbę sprawdź w panelu |
 
 ### Seria powitalna i rekomendacje
 
@@ -117,4 +120,4 @@ Zasady:
 
 ## Co API MailerLite pokazuje (a GetResponse nie)
 
-Wyzwalacz każdego automatu, jego kroki, oznaczenia „zepsuty/niedokończony”, wyniki każdego maila w automacie, link do wypisu i przyciski bez linków, przypisanie zamówień do konkretnego maila (w audycie: zbiorczo, ile zamówień i przychodu dały kampanie, a ile automaty). Automatu „porzucone przeglądanie” MailerLite nie oferuje — skill go nie wymaga.
+Wyzwalacz każdego automatu, jego kroki, oznaczenia „zepsuty/niedokończony”, wyniki każdego maila w automacie, link do wypisu i przyciski bez linków, przypisanie zamówień do konkretnego maila (w audycie: zbiorczo, ile zamówień i przychodu dały kampanie, a ile każdy automat), przejścia przez każdy krok automatu. Sprzedaż automatów i kroki: kształt odpowiedzi znany z dokumentacji, jeszcze niepotwierdzony na żywym koncie; bez dostępu raport pisze „Brak danych” z powodem i idzie dalej. Audyt sprawdza najwyżej 100 automatów i wysyła najwyżej ok. 109 zapytań na minutę (limit MailerLite: 120), więc przy wielu automatach trwa kilka minut dłużej. Automatu „porzucone przeglądanie” MailerLite nie oferuje — skill go nie wymaga.

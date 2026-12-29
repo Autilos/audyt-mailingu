@@ -112,7 +112,9 @@ def wniosek_serii(maile):
         return ["Nie znaleziono serii powitalnej."]
     if not akt:
         return ["Seria powitalna istnieje, ale żaden jej mail nie jest włączony — nowi zapisani nic nie dostają."]
-    if not any(m.get("wyslane") for m in akt):
+    if not any(m.get("wyslane") for m in akt) and any(m.get("wyslane", 0) is None for m in akt):
+        W.append("API nie podało, ile maili serii wysłano — sprawdź w panelu, czy naprawdę wychodzą.")
+    elif not any(m.get("wyslane") for m in akt):
         W.append("Żaden włączony mail serii nie został jeszcze wysłany — sprawdź w panelu warunek startu.")
     dni = sorted({m["dzien"] for m in akt if m.get("dzien") is not None})
     if len(akt) == 1:

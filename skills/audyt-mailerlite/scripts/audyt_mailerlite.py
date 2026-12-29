@@ -33,6 +33,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from seria_powitalna import klasyfikuj, wniosek_serii  # noqa: E402
 from rekomendacje import rekomendacja_serii, uloz, sekcja_dla_ai  # noqa: E402
 from wspolne import Postep, Pamiec, klucz_z_env_albo_pliku, przytnij, maskuj_wszystko, KOD  # noqa: E402
+from wspolne import BRAK, STAN_BEZ_WYNIKOW, BrakDodatku, liczba_albo_brak, calkowita_albo_brak, ile  # noqa: E402
 from porownanie_branzy import porownaj, konto_mailerlite, sekcja as sekcja_branzy, wczytaj as wczytaj_branze, BRANZA_POKAZU  # noqa: E402
 
 API = "https://connect.mailerlite.com/api"
@@ -56,7 +57,12 @@ _OTWIERACZ = urllib.request.build_opener(_BezPrzekierowan)
 DOZWOLONE_SCIEZKI = [re.compile(x) for x in (
     r"^/groups$", r"^/ecommerce/settings$", r"^/ecommerce/shops$", r"^/automations$", r"^/campaigns$",
     r"^/forms/(popup|embedded|promotion)$", r"^/ecommerce/shops/[0-9]+/reports/stats$",
+    # Od v0.5.0: liczby zbiorcze jednego automatu. Kształt odpowiedzi znany z dokumentacji (automation-reports), nie z żywego
+    # konta — dlatego sito przepuszcza tylko liczby i identyfikator kroku. Obok leżą ścieżki z danymi osób
+    # (/activity/…/subscribers, /order-activity) — tych na liście nie ma i nie może być.
+    r"^/automations/[0-9]+/monthly-totals/ecommerce$", r"^/automations/[0-9]+/steps/run-counts$",
 )]
+MAKS_AUTOMATOW = 100  # najwyżej tyle automatów pytamy o sprzedaż i o kroki (każdy = osobne zapytanie)
 MAKS_DNI_RAPORTU_SKLEPU = 365  # API odrzuca dłuższy okres (sprawdzone: 365 dni działa, 366 — błąd 422)
 
 
@@ -81,16 +87,7 @@ _TRESC = {"html": True, "plain": True}
 
 def _liczba_albo_nic(v):
     """Raport sklepu: przechodzi wyłącznie liczba (także zapisana jako tekst, np. "40.00"); cokolwiek innego — nic."""
-    if isinstance(v, bool):
-        return None
-    if isinstance(v, (int, float)):
-        return v
-    if isinstance(v, str):
-        try:
-            return float(v.replace(",", "."))
-        except ValueError:
-            return None
-    return None
+    return v if isinstance(v, int) and not isinstance(v, bool) else liczba_albo_brak(v)
 
 
 _ZAMOWIENIA_DZIENNIE = {k: _liczba_albo_nic for k in ("campaign_orders_count", "automation_orders_count", "campaign_revenue", "automation_revenue")}
@@ -106,8 +103,13 @@ WZORY_ODPOWIEDZI = [
     (r"^/ecommerce/shops/[0-9]+/reports/stats$", {"data": {
         "ecommerce": {k: _liczba_albo_nic for k in ("orders_count", "revenue", "average_order_value")},
         "series": _ZAMOWIENIA_DZIENNIE}}),
+    # Sprzedaż jednego automatu: tylko liczba zamówień, przychód i średnie zamówienie (best_performing_email odpada w całości).
+    (r"^/automations/[0-9]+/monthly-totals/ecommerce$", {"data": {
+        "ecommerce": {k: _liczba_albo_nic for k in ("orders_count", "revenue", "average_order_value")}}}),
+    (r"^/automations/[0-9]+/steps/run-counts$", {"data": {
+        "step_id": KOD, "completed_step_runs": _liczba_albo_nic, "in_queue_step_runs": _liczba_albo_nic}}),
     (r"^/automations$", {"data": {
-        "name": True, "enabled": True, "created_at": KOD, "broken": True, "complete": True,
+        "id": KOD, "name": True, "enabled": True, "created_at": KOD, "broken": True, "complete": True,
         "warnings": {"type": KOD, "message": True, "code": KOD},  # napis przechodzi; ze słownika tylko te pola
         "stats": {"completed_subscribers_count": True, "subscribers_in_queue_count": True, "sent": True,
                   "click_rate": _STAWKA, "unsubscribe_rate": _STAWKA},
@@ -118,6 +120,7 @@ WZORY_ODPOWIEDZI = [
     }, "links": _STRONA}),
     (r"^/campaigns$", {"data": {"name": True, "finished_at": KOD, "started_at": KOD, "scheduled_for": KOD,
                                 "settings": {"ecommerce_tracking": True},
+                                "stats": _STATY_MAILA,  # wynik całej kampanii (wszystkie wersje maila razem)
                                 "emails": {"subject": True, "stats": _STATY_MAILA}}, "links": _STRONA}),
 ]
 WZORY_ODPOWIEDZI = [(re.compile(r), w) for r, w in WZORY_ODPOWIEDZI]
@@ -151,7 +154,14 @@ class ML:
         self.niedostepne = []
         self.ostrzezenia = []
 
-    def get(self, sciezka, params=None):
+    def get(self, sciezka, params=None, dodatek=False):
+        """dodatek=True: każdy błąd API (także brak uprawnień) → BrakDodatku zamiast przerwania audytu."""
+        def przerwij(komunikat, kod=None):
+            if dodatek:
+                raise BrakDodatku(kod)
+            sys.exit(komunikat)
+
+        ostatnia = 2 if dodatek else 4
         url = sciezka if sciezka.startswith("https://") else API + sciezka
         if params:
             url += ("&" if "?" in url else "?") + urllib.parse.urlencode(params, safe="[]")
@@ -163,7 +173,7 @@ class ML:
         z_pamieci = self.pamiec.czytaj(url) if self.pamiec else None
         if z_pamieci is not None:
             return przytnij_odpowiedz(url, z_pamieci)  # pamięć ze starszej wersji też przechodzi przez sito
-        for proba in range(5):
+        for proba in range(ostatnia + 1):
             time.sleep(PRZERWA)
             self.zapytan += 1
             try:
@@ -172,17 +182,17 @@ class ML:
                 try:
                     d = przytnij_odpowiedz(url, json.loads(surowe))
                 except ValueError:
-                    sys.exit("API zwróciło odpowiedź, która nie jest JSON-em — przerwano (treści odpowiedzi nie pokazujemy).")
+                    przerwij("API zwróciło odpowiedź, która nie jest JSON-em — przerwano (treści odpowiedzi nie pokazujemy).")
                 finally:
                     surowe = None  # surowa odpowiedź nie jest nigdzie zapisywana ani wypisywana
                 if self.pamiec:
                     self.pamiec.zapisz(url, d)
                 return d
             except (socket.timeout, TimeoutError, http.client.IncompleteRead, ConnectionError):
-                if proba < 4:
+                if proba < ostatnia:
                     time.sleep(5 * (proba + 1))
                     continue
-                sys.exit("Połączenie z API MailerLite zrywa się — przerwano. Uruchom ponownie za kilka minut.")
+                przerwij("Połączenie z API MailerLite zrywa się — przerwano. Uruchom ponownie za kilka minut.")
             except urllib.error.HTTPError as e:
                 e.close()  # treść odpowiedzi z błędem nie jest czytana ani wypisywana (mogłaby zawierać dane)
                 if 300 <= e.code < 400:
@@ -195,6 +205,8 @@ class ML:
                     print(f"  limit zapytań — czekam {czekaj} s", file=sys.stderr)
                     time.sleep(min(czekaj, 300))
                     continue
+                if dodatek and e.code < 500:
+                    raise BrakDodatku(e.code)
                 if e.code == 401:
                     sys.exit("Błąd 401: token API nieprawidłowy albo usunięty (MailerLite → Integracje → MailerLite API).")
                 if e.code in (403, 404):
@@ -202,16 +214,16 @@ class ML:
                     if sama not in self.niedostepne:
                         self.niedostepne.append(sama)
                     return None
-                if e.code >= 500 and proba < 4:
+                if e.code >= 500 and proba < ostatnia:
                     time.sleep(3 * (proba + 1))
                     continue
-                sys.exit(f"API MailerLite zwróciło błąd {e.code} dla {sciezka.split('?')[0]} — przerwano.")
+                przerwij(f"API MailerLite zwróciło błąd {e.code} dla {sciezka.split('?')[0]} — przerwano.", e.code)
             except urllib.error.URLError:
-                if proba < 4:
+                if proba < ostatnia:
                     time.sleep(3 * (proba + 1))
                     continue
-                sys.exit("Brak połączenia z API MailerLite (sieć, proxy albo zapora) — przerwano.")
-        sys.exit(f"API MailerLite nie odpowiedziało po 5 próbach ({sciezka.split('?')[0]}) — przerwano, żeby raport nie był oparty na brakujących danych.")
+                przerwij("Brak połączenia z API MailerLite (sieć, proxy albo zapora) — przerwano.")
+        przerwij(f"API MailerLite nie odpowiedziało po 5 próbach ({sciezka.split('?')[0]}) — przerwano, żeby raport nie był oparty na brakujących danych.")
 
     def wszystkie(self, sciezka, params=None, max_stron=50):
         wynik, nastepna = [], None
@@ -246,13 +258,139 @@ def raport_sklepu(ml, id_sklepu, od, do):
     seria = [x for x in dane.get("series") or [] if isinstance(x, dict)]
 
     def suma(klucz):
-        return sum(liczba(x.get(klucz)) for x in seria) if seria else None
-    return {"zamowienia": int(liczba(e.get("orders_count"))), "przychod": liczba(e.get("revenue")),
-            "srednie_zamowienie": None if e.get("average_order_value") is None else liczba(e.get("average_order_value")),
-            "z_kampanii_zamowienia": None if suma("campaign_orders_count") is None else int(suma("campaign_orders_count")),
+        znane = [v for v in (liczba_albo_brak(x.get(klucz)) for x in seria) if v is not None]
+        return sum(znane) if znane else None
+    return {"zamowienia": calkowita_albo_brak(e.get("orders_count")), "przychod": liczba_albo_brak(e.get("revenue")),
+            "srednie_zamowienie": liczba_albo_brak(e.get("average_order_value")),
+            "z_kampanii_zamowienia": calkowita_albo_brak(suma("campaign_orders_count")),
             "z_kampanii_przychod": suma("campaign_revenue"),
-            "z_automatow_zamowienia": None if suma("automation_orders_count") is None else int(suma("automation_orders_count")),
+            "z_automatow_zamowienia": calkowita_albo_brak(suma("automation_orders_count")),
             "z_automatow_przychod": suma("automation_revenue")}
+
+
+def sprzedaz_automatow(ml, pary, sklepy, od, do, postep=lambda t: None):
+    """Zamówienia i przychód każdego automatu, osobno dla każdego sklepu, za ten sam okres co raport sklepu.
+    pary: [(surowy automat, wpis raportu)]; sklepy: [(id, nazwa, waluta)]. Brak dostępu nie przerywa audytu."""
+    wynik = {"powod": None, "wiersze": [], "bez_wysylek": 0, "niesprawdzone": 0, "kilka_sklepow": len(sklepy) > 1}
+    if not sklepy:
+        wynik["powod"] = "na koncie nie ma podłączonego, włączonego sklepu"
+        return wynik
+    do_sprawdzenia = []
+    for x, a in pary:
+        if a["wyslane"] == 0:
+            wynik["bez_wysylek"] += 1  # nic nie wysłał, więc nie mógł dać sprzedaży
+        elif re.fullmatch(r"[0-9]+", str(x.get("id") or "")):
+            do_sprawdzenia.append((x, a))
+        else:
+            wynik["niesprawdzone"] += 1
+    do_sprawdzenia.sort(key=lambda p: (not p[1]["wlaczony"], -ile(p[1]["wyslane"])))
+    wynik["niesprawdzone"] += len(do_sprawdzenia[MAKS_AUTOMATOW:])
+    do_sprawdzenia = do_sprawdzenia[:MAKS_AUTOMATOW]
+    for i, (x, a) in enumerate(do_sprawdzenia):
+        if i and i % 10 == 0:
+            postep(f"3/5 sprzedaż automatów {i}/{len(do_sprawdzenia)}")
+        wiersze = []
+        for sid, nazwa, waluta in sklepy:
+            w = {"automat": a["nazwa"], "wlaczony": a["wlaczony"], "sklep": nazwa, "waluta": waluta,
+                 "zamowienia": None, "przychod": None, "srednie_zamowienie": None, "uwaga": ""}
+            try:
+                d = ml.get(f"/automations/{x['id']}/monthly-totals/ecommerce",
+                           {"start_date": od, "end_date": do, "shop_id": sid}, dodatek=True)
+            except BrakDodatku as e:
+                if not e.tylko_ten_element:
+                    wynik["powod"] = e.powod
+                    break
+                d = None
+            dane = d.get("data") if isinstance(d, dict) else None
+            e = dane.get("ecommerce") if isinstance(dane, dict) else None
+            e = e if isinstance(e, dict) else {}
+            w.update(zamowienia=calkowita_albo_brak(e.get("orders_count")), przychod=liczba_albo_brak(e.get("revenue")),
+                     srednie_zamowienie=liczba_albo_brak(e.get("average_order_value")))
+            if (x.get("trigger_data") or {}).get("track_ecommerce") is False:
+                w["uwaga"] = "liczenie sprzedaży wyłączone"
+                if not w["zamowienia"]:
+                    w.update(zamowienia=None, przychod=None, srednie_zamowienie=None)  # MailerLite zwraca wtedy zera — to brak pomiaru, nie brak sprzedaży
+            elif w["zamowienia"] is None and w["przychod"] is None:
+                w["uwaga"] = "MailerLite nie podał wyniku"
+            wiersze.append(w)
+        if wynik["powod"]:  # brak uprawnień albo awaria dotyczy wszystkich — nie pytamy dalej na próżno
+            wynik["niesprawdzone"] += len(do_sprawdzenia) - i
+            break
+        wynik["wiersze"] += wiersze
+    wynik["wiersze"].sort(key=lambda w: (-ile(w["przychod"]), -ile(w["zamowienia"]), w["zamowienia"] is None))
+    return wynik
+
+
+JEDNOSTKI = (("min", ("minuta", "minuty", "minut")), ("hour", ("godzina", "godziny", "godzin")), ("day", ("dzień", "dni", "dni")),
+             ("week", ("tydzień", "tygodnie", "tygodni")), ("month", ("miesiąc", "miesiące", "miesięcy")))
+ROZGALEZIENIA = ("condition", "abtest", "ab_test", "split")
+
+
+def opis_kroku(k):
+    typ = k.get("type")
+    if typ == "email":
+        e = k.get("email") if isinstance(k.get("email"), dict) else {}
+        return f"mail „{czysc(k.get('subject') or e.get('subject')) or 'bez tematu'}”"
+    if typ == "delay":
+        op = k.get("delay") if isinstance(k.get("delay"), dict) else {}
+        v, u = calkowita_albo_brak(k.get("value") or op.get("value")), str(k.get("unit") or op.get("unit") or "").lower()
+        formy = next((fo for klucz, fo in JEDNOSTKI if u.startswith(klucz)), None)
+        return f"czekanie {v} {odm(v, *formy)}" if v and formy else "czekanie do wybranego terminu"
+    return {"condition": "warunek (podział na dwie drogi)", "abtest": "test A/B", "ab_test": "test A/B", "split": "test A/B",
+            "action": "akcja (np. zmiana grupy)", "webhook": "wysłanie danych do innego systemu"}.get(typ, "inny krok")
+
+
+def kroki_po_kolei(kroki):
+    """[(krok, rodzic, czy po rozgałęzieniu)] w kolejności automatu — po drzewie parent_id, nie po kolejności w API."""
+    po_id = {k.get("id"): k for k in kroki if k.get("id") is not None}
+    dzieci = {}
+    for k in kroki:
+        dzieci.setdefault(k.get("parent_id") if k.get("parent_id") in po_id else None, []).append(k)
+    wynik, widziane = [], set()
+    stos = [(k, None, False) for k in reversed(dzieci.get(None, []))]
+    while stos:
+        k, rodzic, galaz = stos.pop()
+        if id(k) in widziane:
+            continue
+        widziane.add(id(k))
+        wynik.append((k, rodzic, galaz))
+        if k.get("id") is not None:
+            stos += [(d, k, galaz or k.get("type") in ROZGALEZIENIA) for d in reversed(dzieci.get(k["id"], []))]
+    return wynik + [(k, None, True) for k in kroki if id(k) not in widziane]
+
+
+def kroki_automatow(ml, pary, postep=lambda t: None):
+    """Ile przejść ma każdy krok włączonego automatu i ile osób przy nim czeka. Tylko liczby, bez listy osób."""
+    wynik = {"powod": None, "automaty": [], "niesprawdzone": 0}
+    wybrane = [(x, a) for x, a in pary if a["wlaczony"] and x.get("steps")
+               and not (a["zakonczyli"] == a["w_kolejce"] == a["wyslane"] == 0)]
+    wybrane.sort(key=lambda p: -(ile(p[1]["zakonczyli"]) + ile(p[1]["w_kolejce"])))
+    dobre = [(x, a) for x, a in wybrane if re.fullmatch(r"[0-9]+", str(x.get("id") or ""))]
+    wynik["niesprawdzone"] = len(wybrane) - len(dobre[:MAKS_AUTOMATOW])
+    dobre = dobre[:MAKS_AUTOMATOW]
+    for i, (x, a) in enumerate(dobre):
+        if i and i % 10 == 0:
+            postep(f"3/5 kroki automatów {i}/{len(dobre)}")
+        try:
+            d = ml.get(f"/automations/{x['id']}/steps/run-counts", dodatek=True)
+        except BrakDodatku as e:
+            if e.tylko_ten_element:
+                wynik["niesprawdzone"] += 1
+                continue
+            wynik["powod"] = e.powod
+            wynik["niesprawdzone"] += len(dobre) - i
+            return wynik
+        dane = d.get("data") if isinstance(d, dict) else None
+        liczby = {str(r.get("step_id")): (calkowita_albo_brak(r.get("completed_step_runs")), calkowita_albo_brak(r.get("in_queue_step_runs")))
+                  for r in (dane if isinstance(dane, list) else []) if isinstance(r, dict) and r.get("step_id") is not None}
+        kroki = []
+        for k, rodzic, galaz in kroki_po_kolei([k for k in x["steps"] if isinstance(k, dict)]):
+            przeszlo, czeka = liczby.get(str(k.get("id")), (None, None))
+            przed = liczby.get(str(rodzic.get("id")), (None, None))[0] if rodzic else None
+            uwaga = "nikt tu jeszcze nie doszedł" if przeszlo == 0 and czeka == 0 and ile(przed) > 0 and not galaz else ""
+            kroki.append({"krok": opis_kroku(k), "przeszlo": przeszlo, "czeka": czeka, "po_rozgalezieniu": galaz, "uwaga": uwaga})
+        wynik["automaty"].append({"automat": a["nazwa"], "kroki": kroki})
+    return wynik
 
 
 def liczba(x):
@@ -289,7 +427,7 @@ def dopasuj(tekst, slowa):
 
 def wyniki_maila(stats):
     s = stats or {}
-    return {"wyslane": int(liczba(s.get("sent"))),
+    return {"wyslane": calkowita_albo_brak(s.get("sent")),
             "otwarcia_proc": stawka(s, "open_rate"),
             "klikniecia_proc": stawka(s, "click_rate"),
             "wypisy_proc": stawka(s, "unsubscribe_rate"),
@@ -297,8 +435,26 @@ def wyniki_maila(stats):
             "odbicia_proc": stawka(s, "hard_bounce_rate")}
 
 
+def wyniki_kampanii(c):
+    """Wynik całej kampanii: zbiorcze stats kampanii, czyli wszystkie wersje maila razem (test A/B, ponowna wysyłka).
+    Bez nich: kampania z jedną wersją maila → wynik tego maila; z kilkoma → „brak danych”, bo jedna wersja to nie całość."""
+    maile = [e for e in c.get("emails") or [] if isinstance(e, dict)]
+    zbiorcze = c.get("stats") if isinstance(c.get("stats"), dict) else {}
+    if liczba_albo_brak(zbiorcze.get("sent")) is not None:
+        m, zrodlo = wyniki_maila(zbiorcze), "kampania"
+    elif len(maile) == 1 and liczba_albo_brak((maile[0].get("stats") or {}).get("sent")) is not None:
+        m, zrodlo = wyniki_maila(maile[0]["stats"]), "jedyny mail"
+    else:
+        m, zrodlo = wyniki_maila(None), "brak"
+    m.update({"zrodlo_wyniku": zrodlo, "wersji": len(maile),
+              "temat": czysc((maile[0].get("subject") if maile else None) or c.get("name"))})
+    return m
+
+
 def problemy_maila(m):
     p = []
+    if m["wyslane"] is None:
+        return ["MailerLite nie podał wyniku"]
     if m["wyslane"] == 0:
         return ["jeszcze nie wysłany"]
     if m["wyslane"] >= 200:
@@ -405,23 +561,23 @@ def main():
     D = {"data_audytu": dzis.isoformat(), "okno_dni": a.dni, "od": od, "pokaz": a.pokaz}
 
     postep("1/5 grupy")
-    D["grupy"] = sorted(({"nazwa": g.get("name"), "aktywni": int(liczba(g.get("active_count"))),
-                          "wypisani": int(liczba(g.get("unsubscribed_count"))), "odbicia": int(liczba(g.get("bounced_count"))),
-                          "spam": int(liczba(g.get("junk_count"))), "niepotwierdzeni": int(liczba(g.get("unconfirmed_count")))}
-                         for g in ml.wszystkie("/groups")), key=lambda x: -x["aktywni"])
+    D["grupy"] = sorted(({"nazwa": g.get("name"), "aktywni": calkowita_albo_brak(g.get("active_count")),
+                          "wypisani": calkowita_albo_brak(g.get("unsubscribed_count")), "odbicia": calkowita_albo_brak(g.get("bounced_count")),
+                          "spam": calkowita_albo_brak(g.get("junk_count")), "niepotwierdzeni": calkowita_albo_brak(g.get("unconfirmed_count"))}
+                         for g in ml.wszystkie("/groups")), key=lambda x: -ile(x["aktywni"]))
 
     postep("1/5 formularze")
     D["formularze"] = []
     for typ in ("popup", "embedded", "promotion"):
         for x in ml.wszystkie(f"/forms/{typ}"):
-            odw, zap = int(liczba(x.get("opens_count"))), int(liczba(x.get("conversions_count")))
-            konw = stawka(x, "conversion_rate") if odw else None
+            odw, zap = calkowita_albo_brak(x.get("opens_count")), calkowita_albo_brak(x.get("conversions_count"))
+            konw = stawka(x, "conversion_rate") if odw != 0 else None
             uwagi = []
             if x.get("is_broken"):
                 uwagi.append("zepsuty")
             if x.get("active") and zap == 0 and odw == 0:
                 uwagi.append("włączony, ale bez wyświetleń i zapisów")
-            elif odw >= 200 and konw is not None and konw < 1.0:
+            elif ile(odw) >= 200 and konw is not None and konw < 1.0:
                 uwagi.append(f"niska konwersja ({f(konw)})")
             D["formularze"].append({"nazwa": czysc(x.get("name")), "typ": typ, "aktywny": bool(x.get("active")),
                                     "wyswietlenia": odw, "zapisy": zap, "konwersja_proc": konw, "uwagi": uwagi})
@@ -432,6 +588,7 @@ def main():
                        "sledzenie_automaty": ust.get("ecommerce_tracking_in_automations"),
                        "okno_przypisania_dni": ust.get("ecommerce_attribution_window")}
     D["sklepy"] = []
+    sklepy_do_automatow = []
     # Raport sklepu obejmuje najwyżej 365 dni wstecz (limit API); przy dłuższym okresie audytu — ostatnie 365 dni.
     od_sklep = max(od, (dzis - dt.timedelta(days=MAKS_DNI_RAPORTU_SKLEPU)).isoformat())
     D["sklep_od"] = od_sklep
@@ -443,13 +600,17 @@ def main():
                  "waluta": s.get("currency")}
         sklep.update(raport_sklepu(ml, s.get("id"), od_sklep, dzis.isoformat()))
         D["sklepy"].append(sklep)
+        # wewnętrzny sklep MailerLite zakłada się sam — pytamy o niego tylko, gdy ma jakieś zamówienia
+        if sklep["wlaczony"] and (not sklep["wewnetrzny"] or ile(sklep.get("zamowienia"))) and re.fullmatch(r"[0-9]+", str(s.get("id") or "")):
+            sklepy_do_automatow.append((str(s["id"]), sklep["nazwa"], sklep["waluta"]))
 
     postep("3/5 automatyzacje")
     D["automaty"] = []
+    pary = []
     for x in ml.wszystkie("/automations"):
         st = x.get("stats") or {}
-        zak, kol = int(liczba(st.get("completed_subscribers_count"))), int(liczba(st.get("subscribers_in_queue_count")))
-        wys = int(liczba(st.get("sent")))
+        zak, kol = calkowita_albo_brak(st.get("completed_subscribers_count")), calkowita_albo_brak(st.get("subscribers_in_queue_count"))
+        wys = calkowita_albo_brak(st.get("sent"))
         utw = str(x.get("created_at") or "")[:10]
         uwagi = []
         if x.get("broken"):
@@ -460,6 +621,8 @@ def main():
             uwagi.append("ostrzeżenie: " + czysc(w if isinstance(w, str) else json.dumps(w, ensure_ascii=False))[:80])
         if not x.get("stats"):
             uwagi.append("API nie podało statystyk")
+        elif None in (zak, kol, wys):
+            uwagi.append("API nie podało wszystkich liczb")
         elif x.get("enabled") and zak + kol + wys == 0:
             mlody = utw and (dzis - dt.date.fromisoformat(utw)).days < 14
             uwagi.append("włączony < 14 dni, za wcześnie na ocenę" if mlody else "włączony, ale nikt do niego nie wszedł")
@@ -494,6 +657,11 @@ def main():
                               "kategoria": kategoria(x), "zakonczyli": zak, "w_kolejce": kol, "wyslane": wys,
                               "klikniecia_proc": stawka(st, "click_rate"), "wypisy_proc": stawka(st, "unsubscribe_rate"),
                               "uwagi": uwagi, "maile": maile})
+        pary.append((x, D["automaty"][-1]))
+
+    postep("3/5 sprzedaż i kroki automatów")
+    D["sprzedaz_automatow"] = sprzedaz_automatow(ml, pary, sklepy_do_automatow, od_sklep, dzis.isoformat(), postep)
+    D["kroki_automatow"] = kroki_automatow(ml, pary, postep)
 
     postep(f"4/5 kampanie z {a.dni} dni")
     D["kampanie"] = []
@@ -505,9 +673,8 @@ def main():
             continue
         if kiedy < od:
             continue
-        e = next((x for x in c.get("emails") or [] if isinstance(x, dict)), {})
-        m = wyniki_maila(e.get("stats"))
-        m.update({"temat": czysc(e.get("subject") or c.get("name")), "wyslany": kiedy,
+        m = wyniki_kampanii(c)
+        m.update({"wyslany": kiedy,
                   "sledzi_sprzedaz": bool((c.get("settings") or {}).get("ecommerce_tracking"))})
         m["problemy"] = problemy_maila(m)
         D["kampanie"].append(m)
@@ -529,8 +696,10 @@ def main():
     D["lista_kontrolna"] = []
     for k in LISTA:
         tr = [x for x in D["automaty"] if x["kategoria"] == k]
-        if any(x["wlaczony"] and x["zakonczyli"] + x["w_kolejce"] + x["wyslane"] > 0 for x in tr):
+        if any(x["wlaczony"] and ile(x["zakonczyli"]) + ile(x["w_kolejce"]) + ile(x["wyslane"]) > 0 for x in tr):
             stan = "działa"
+        elif any(x["wlaczony"] and None in (x["zakonczyli"], x["w_kolejce"], x["wyslane"]) for x in tr):
+            stan = STAN_BEZ_WYNIKOW
         elif tr:
             stan = "jest, ale nie działa (wyłączony albo nikt nie wchodzi)"
         elif k in ("Porzucony koszyk", "Drugi zakup / reaktywacja") and not any(s["wlaczony"] and not s["wewnetrzny"] for s in D["sklepy"]):
@@ -565,9 +734,14 @@ def f(x, suf="%"):
     return "—" if x is None else f"{str(x).replace('.', ',')}{suf}"
 
 
+def fm(m, klucz):
+    """Odsetek z wyników: „—” przy zerze wysłanych (nie ma z czego liczyć), „brak danych”, gdy MailerLite go nie podał."""
+    return BRAK if m[klucz] is None and m["wyslane"] != 0 else f(m[klucz])
+
+
 def zl(x):
     if x is None:
-        return "—"
+        return BRAK
     try:
         return f"{float(x):,.0f}".replace(",", " ")
     except (TypeError, ValueError):
@@ -584,7 +758,7 @@ KLUCZ_LISTY = {"Powitanie": "powitanie_brak", "Porzucony koszyk": "koszyk_brak",
 def sekcja_rekomendacji(D):
     k = {}
     for x in D["lista_kontrolna"]:
-        if x["stan"] != "działa":
+        if x["stan"] not in ("działa", STAN_BEZ_WYNIKOW):
             k[KLUCZ_LISTY[x["automat"]]] = ""
             if x["automat"] == "Drugi zakup / reaktywacja":
                 k["reaktywacja_brak"] = ""
@@ -644,12 +818,9 @@ def okres_sklepu(D):
 
 
 def kwota(x, waluta):
-    if x is None:
-        return "—"
-    try:
-        v = float(x)
-    except (TypeError, ValueError):
-        return "—"
+    v = liczba_albo_brak(x)
+    if v is None:
+        return BRAK
     t = f"{v:,.2f}".replace(",", " ").replace(".", ",")
     if t.endswith(",00"):
         t = t[:-3]
@@ -665,12 +836,80 @@ def linie_sklepu(s, D):
          + (f", średnie zamówienie: {kwota(s.get('srednie_zamowienie'), w)}" if n and s.get("srednie_zamowienie") is not None else "") + "."]
     zk, za = s.get("z_kampanii_zamowienia"), s.get("z_automatow_zamowienia")
     if zk is not None or za is not None:
-        zm = (zk or 0) + (za or 0)
+        pk, pa = s.get("z_kampanii_przychod"), s.get("z_automatow_przychod")
+        zm = None if None in (zk, za) else zk + za
+        pm = None if None in (pk, pa) else pk + pa
         okno = (D.get("ustawienia") or {}).get("okno_przypisania_dni")
-        L.append(f"- Przypisane do maili (zakup po kliknięciu w mail" + (f", do {okno} dni po kliknięciu" if okno else "") + f"): **{zl(zm)}** {odm(zm, 'zamówienie', 'zamówienia', 'zamówień')} na {kwota((s.get('z_kampanii_przychod') or 0) + (s.get('z_automatow_przychod') or 0), w)} — "
-                 f"z kampanii {zl(zk or 0)} ({kwota(s.get('z_kampanii_przychod') or 0, w)}), z automatów {zl(za or 0)} ({kwota(s.get('z_automatow_przychod') or 0, w)}).")
+        L.append(f"- Przypisane do maili (zakup po kliknięciu w mail" + (f", do {okno} dni po kliknięciu" if okno else "") + f"): "
+                 + (f"**{zl(zm)}** {odm(zm, 'zamówienie', 'zamówienia', 'zamówień')} na {kwota(pm, w)} — " if zm is not None else "")
+                 + f"z kampanii {zl(zk)} ({kwota(pk, w)}), z automatów {zl(za)} ({kwota(pa, w)}).")
     if n == 0 and not s["wewnetrzny"] and s["wlaczony"]:
         L.append("- Zero zamówień przy podłączonym sklepie: jeśli sklep w tym czasie sprzedawał, integracja najpewniej nie przesyła zamówień. Zrób zamówienie testowe i sprawdź, czy pojawi się w MailerLite (E-commerce → zamówienia).")
+    return L
+
+
+def sekcja_sprzedazy_automatow(D):
+    S = D.get("sprzedaz_automatow")
+    if S is None:
+        return []
+    L = ["### Sprzedaż z każdego automatu", ""]
+    if S["powod"] and not S["wiersze"]:
+        return L + [f"**Brak danych** — {S['powod']}. Reszta audytu jest kompletna.", ""]
+    if not S["wiersze"]:
+        return L + ["**Brak danych** — " + (f"nie udało się sprawdzić {S['niesprawdzone']} {odm(S['niesprawdzone'], 'automatu', 'automatów', 'automatów')}." if S["niesprawdzone"] else "żaden automat nic jeszcze nie wysłał."), ""]
+    kilka = S["kilka_sklepow"]
+    L += [f"Zamówienia, które MailerLite przypisał do maili z danego automatu ({okres_sklepu(D)}).", "",
+          "| Automat | " + ("Sklep | " if kilka else "") + "Włączony | Zamówienia | Przychód | Średnie zamówienie | Uwagi |",
+          "|---|" + ("---|" if kilka else "") + "---|---|---|---|---|"]
+    for w in S["wiersze"]:
+        srednie = "—" if w["zamowienia"] == 0 else kwota(w["srednie_zamowienie"], w["waluta"])
+        L.append(f"| {w['automat']} | " + (f"{w['sklep']} | " if kilka else "")
+                 + f"{'tak' if w['wlaczony'] else 'nie'} | {zl(w['zamowienia'])} | {kwota(w['przychod'], w['waluta'])} | {srednie} | {w['uwaga']} |")
+    L.append("")
+    naj = S["wiersze"][0]
+    if not kilka and ile(naj["zamowienia"]) > 0:
+        L.append(f"- Najwięcej sprzedaży dał automat „{naj['automat']}”: {zl(naj['zamowienia'])} {odm(naj['zamowienia'], 'zamówienie', 'zamówienia', 'zamówień')}, {kwota(naj['przychod'], naj['waluta'])}.")
+    if S["bez_wysylek"]:
+        n = S["bez_wysylek"]
+        L.append(f"- W tabeli nie ma {n} {odm(n, 'automatu, który nic jeszcze nie wysłał', 'automatów, które nic jeszcze nie wysłały', 'automatów, które nic jeszcze nie wysłały')}.")
+    if S["niesprawdzone"]:
+        n = S["niesprawdzone"]
+        L.append(f"- {n} {odm(n, 'automatu', 'automatów', 'automatów')} nie udało się sprawdzić" + (f": {S['powod']}" if S["powod"] else f" (sprawdzam najwyżej {MAKS_AUTOMATOW})") + ". Ich wynik to brak danych, a nie zero.")
+    if any(w["uwaga"].startswith("liczenie") for w in S["wiersze"]):
+        L.append("- „Liczenie sprzedaży wyłączone”: automat mógł sprzedawać, ale MailerLite tego nie liczył. Włącz śledzenie e-commerce w ustawieniach automatu.")
+    L.append("- To sprzedaż po kliknięciu w mail, nie cały przychód sklepu.")
+    return L + [""]
+
+
+MAKS_TABEL_KROKOW = 10
+
+
+def sekcja_krokow(D):
+    K = D.get("kroki_automatow")
+    if K is None:
+        return []
+    L = ["### Przejścia przez kroki automatów", ""]
+    if not K["automaty"]:
+        if K["powod"]:
+            return L + [f"**Brak danych** — {K['powod']}. Reszta audytu jest kompletna.", ""]
+        return L + ["**Brak danych** — MailerLite nie podał liczb dla kroków automatów." if K["niesprawdzone"] else "Nie ma włączonego automatu, do którego ktoś wszedł.", ""]
+    L += ["Ile razy odbiorcy przeszli przez każdy krok i ile osób teraz przy nim czeka. Tylko włączone automaty. Ta sama osoba może przejść automat więcej niż raz. "
+          "Po podziale na drogi („↳”) liczby są mniejsze, bo każda osoba idzie tylko jedną z nich.", ""]
+    for a in K["automaty"][:MAKS_TABEL_KROKOW]:
+        L += [f"**{a['automat']}**", "", "| Krok | Przeszło | Czeka teraz | Uwagi |", "|---|---|---|---|"]
+        for i, k in enumerate(a["kroki"], 1):
+            L.append(f"| {i}. {'↳ ' if k['po_rozgalezieniu'] else ''}{k['krok']} | {zl(k['przeszlo'])} | {zl(k['czeka'])} | {k['uwaga']} |")
+        L.append("")
+        top = max(a["kroki"], key=lambda k: ile(k["czeka"]), default=None)
+        if top and ile(top["czeka"]) > 0:
+            L += [f"Najwięcej osób czeka teraz przy kroku: {top['krok']} ({zl(top['czeka'])})."
+                  + (" To normalne — automat odlicza czas do następnego kroku." if top["krok"].startswith("czekanie")
+                     else " Jeśli ta liczba nie spada, otwórz ten krok w panelu."), ""]
+    if len(K["automaty"]) > MAKS_TABEL_KROKOW:
+        L += [f"Pokazuję {MAKS_TABEL_KROKOW} z {len(K['automaty'])} automatów — te, przez które przeszło najwięcej osób.", ""]
+    if K["niesprawdzone"]:
+        n = K["niesprawdzone"]
+        L += [f"{n} {odm(n, 'automatu', 'automatów', 'automatów')} nie udało się sprawdzić" + (f": {K['powod']}" if K["powod"] else "") + ".", ""]
     return L
 
 
@@ -680,7 +919,7 @@ def raport(D):
         L += ["> **Raport pokazowy — dane zmyślone.** Fikcyjny sklep z herbatą, bez połączenia z żadnym kontem. Tak wygląda raport z prawdziwego konta.", ""]
     L += [f"Okres audytu kampanii: ostatnie {D['okno_dni']} dni (od {D['od']}). Tylko odczyt, wyłącznie statystyki, ustawienia i treść maili — bez danych osobowych.", ""]
     naj = []
-    brak = [x for x in D["lista_kontrolna"] if x["stan"] != "działa"]
+    brak = [x for x in D["lista_kontrolna"] if x["stan"] not in ("działa", STAN_BEZ_WYNIKOW)]
     if brak:
         naj.append(f"Brakuje albo nie działa {len(brak)} z {len(D['lista_kontrolna'])} podstawowych automatów: "
                    + ", ".join(x["automat"].lower() for x in brak) + ".")
@@ -722,13 +961,15 @@ def raport(D):
           "Automatu „porzucone przeglądanie” MailerLite nie oferuje, więc go nie sprawdzamy.", "Porzucony koszyk i maile po zakupie może wysyłać sam sklep albo inny serwis (maile transakcyjne sklepu, wtyczka). Jeśli tak jest, brak takiego automatu tutaj nie jest problemem — nie warto go dublować.", ""]
 
     L += ["## Automatyzacje", "", "| Automat | Wyzwalacz | Włączony | Zakończyli | W kolejce | Wysłane | Kliknięcia | Uwagi |", "|---|---|---|---|---|---|---|---|"]
-    for x in sorted(D["automaty"], key=lambda x: (not x["wlaczony"], -x["wyslane"])):
-        L.append(f"| {x['nazwa']} | {', '.join(x['wyzwalacze']) or '—'} | {'tak' if x['wlaczony'] else 'nie'} | {zl(x['zakonczyli'])} | {zl(x['w_kolejce'])} | {zl(x['wyslane'])} | {f(x['klikniecia_proc'])} | {'; '.join(x['uwagi'])} |")
-    L += ["", "### Maile w automatach", "", "Otwarcia w MailerLite obejmują też automatyczne otwarcia programów pocztowych — oceniaj po kliknięciach.", "",
+    for x in sorted(D["automaty"], key=lambda x: (not x["wlaczony"], -ile(x["wyslane"]))):
+        L.append(f"| {x['nazwa']} | {', '.join(x['wyzwalacze']) or '—'} | {'tak' if x['wlaczony'] else 'nie'} | {zl(x['zakonczyli'])} | {zl(x['w_kolejce'])} | {zl(x['wyslane'])} | {fm(x, 'klikniecia_proc')} | {'; '.join(x['uwagi'])} |")
+    L.append("")
+    L += sekcja_sprzedazy_automatow(D) + sekcja_krokow(D)
+    L += ["### Maile w automatach", "", "Otwarcia w MailerLite obejmują też automatyczne otwarcia programów pocztowych — oceniaj po kliknięciach.", "",
           "| Automat | Temat | Wysłane | Otwarcia | Kliknięcia | Wypisy | Problemy |", "|---|---|---|---|---|---|---|"]
     for x in D["automaty"]:
         for m in x["maile"]:
-            L.append(f"| {x['nazwa']} | {m['temat'] or '—'} | {zl(m['wyslane'])} | {f(m['otwarcia_proc'])} | {f(m['klikniecia_proc'])} | {f(m['wypisy_proc'])} | {', '.join(m['problemy'])} |")
+            L.append(f"| {x['nazwa']} | {m['temat'] or '—'} | {zl(m['wyslane'])} | {fm(m, 'otwarcia_proc')} | {fm(m, 'klikniecia_proc')} | {fm(m, 'wypisy_proc')} | {', '.join(m['problemy'])} |")
     L += [""]
 
     L += ["## Seria powitalna (sprzedażowe vs wartościowe)", "",
@@ -740,7 +981,7 @@ def raport(D):
         L += [f"**{g['automat']}**", ""] + [f"- {w}" for w in g["wnioski"]] + ["",
               "| Dzień | Temat | Wysłane | Otwarcia | Kliknięcia | Klasa | Dlaczego |", "|---|---|---|---|---|---|---|"]
         for m in g["maile"]:
-            L.append(f"| {'—' if m['dzien'] is None else m['dzien']} | {m['temat'] or '—'} | {zl(m['wyslane'])} | {f(m['otwarcia_proc'])} | {f(m['klikniecia_proc'])} | {m['klasa'].lower()} | {m['powod']} |")
+            L.append(f"| {'—' if m['dzien'] is None else m['dzien']} | {m['temat'] or '—'} | {zl(m['wyslane'])} | {fm(m, 'otwarcia_proc')} | {fm(m, 'klikniecia_proc')} | {m['klasa'].lower()} | {m['powod']} |")
         L += [""]
 
     L += [f"## Kampanie — ostatnie {D['okno_dni']} dni", ""]
@@ -749,7 +990,15 @@ def raport(D):
               f"- Z liczeniem sprzedaży: {sum(1 for x in kp if x['sledzi_sprzedaz'])} z {len(kp)}.", "",
               "| Data | Temat | Wysłane | Kliknięcia | Wypisy | Problemy |", "|---|---|---|---|---|---|"]
         for x in kp[:25]:
-            L.append(f"| {x['wyslany']} | {x['temat']} | {zl(x['wyslane'])} | {f(x['klikniecia_proc'])} | {f(x['wypisy_proc'])} | {', '.join(x['problemy'] + ([] if x['sledzi_sprzedaz'] else ['bez liczenia sprzedaży']))} |")
+            wersje = f" _({x['wersji']} {odm(x['wersji'], 'wersja', 'wersje', 'wersji')} maila)_" if x["wersji"] > 1 else ""
+            L.append(f"| {x['wyslany']} | {x['temat']}{wersje} | {zl(x['wyslane'])} | {fm(x, 'klikniecia_proc')} | {fm(x, 'wypisy_proc')} | {', '.join(x['problemy'] + ([] if x['sledzi_sprzedaz'] else ['bez liczenia sprzedaży']))} |")
+        if any(x["wersji"] > 1 for x in kp):
+            L += ["", "Przy kampanii z kilkoma wersjami maila (np. test A/B) liczby dotyczą całej kampanii, a temat jest z pierwszej wersji."]
+        jedyny, bez = (sum(1 for x in kp if x["zrodlo_wyniku"] == z) for z in ("jedyny mail", "brak"))
+        if jedyny:
+            L += ["", f"Dla {jedyny} {odm(jedyny, 'kampanii', 'kampanii', 'kampanii')} z jedną wersją maila MailerLite nie podał wyniku zbiorczego, więc pokazuję wynik tego maila."]
+        if bez:
+            L += ["", f"Dla {bez} {odm(bez, 'kampanii', 'kampanii', 'kampanii')} MailerLite nie podał wyniku zbiorczego — stąd „brak danych”. Wyniku pojedynczej wersji nie pokazuję, bo nie mówi o całej kampanii."]
     else:
         L.append("Brak wysłanych kampanii w tym okresie.")
     if D.get("kampanie_bez_daty"):
@@ -769,8 +1018,8 @@ def raport(D):
     L += ["## Formularze zapisu", ""]
     if D.get("formularze"):
         L += ["| Formularz | Typ | Włączony | Wyświetlenia | Zapisy | Konwersja | Uwagi |", "|---|---|---|---|---|---|---|"]
-        for x in sorted(D["formularze"], key=lambda x: -x["wyswietlenia"])[:20]:
-            L.append(f"| {x['nazwa']} | {x['typ']} | {'tak' if x['aktywny'] else 'nie'} | {zl(x['wyswietlenia'])} | {zl(x['zapisy'])} | {f(x['konwersja_proc'])} | {', '.join(x['uwagi'])} |")
+        for x in sorted(D["formularze"], key=lambda x: -ile(x["wyswietlenia"]))[:20]:
+            L.append(f"| {x['nazwa']} | {x['typ']} | {'tak' if x['aktywny'] else 'nie'} | {zl(x['wyswietlenia'])} | {zl(x['zapisy'])} | {BRAK if x['konwersja_proc'] is None and x['wyswietlenia'] != 0 else f(x['konwersja_proc'])} | {', '.join(x['uwagi'])} |")
         L += ["", "Wyświetlenia formularzy osadzonych MailerLite liczy tylko w niektórych przypadkach — przy zerze wyświetleń i zapisach > 0 konwersja jest nieznana. Próg niskiej konwersji (poniżej 1% przy co najmniej 200 wyświetleniach) to orientacyjna granica z praktyki.", ""]
     else:
         L += ["Brak formularzy.", ""]
@@ -783,12 +1032,12 @@ def raport(D):
         L += linie_sklepu(s, D)
     if D["sklepy"]:
         L.append("- Liczby pochodzą z raportu zbiorczego sklepu w MailerLite. **Pojedynczych zamówień audyt nie pobiera**: API MailerLite zwraca je razem z danymi kupującego (e-mail, imię) i nie pozwala ograniczyć pól, a ten audyt nie czyta danych osobowych. "
-                 "Przychód przypisany do maili to sprzedaż po kliknięciu w mail, a nie cały przychód sklepu. Przychód z poszczególnych kampanii i automatów zobaczysz w panelu: raporty kampanii i automatów (kolumna przychodu).")
+                 "Przychód przypisany do maili to sprzedaż po kliknięciu w mail, a nie cały przychód sklepu. Sprzedaż z każdego automatu jest wyżej, w sekcji Automatyzacje; z poszczególnych kampanii — w panelu, w raporcie kampanii.")
     if not D["sklepy"]:
         L.append("- Brak podłączonego sklepu.")
     L += ["", "## Czego ten audyt nie widzi", "",
           "- Czy oferta w mailach ma sens — treść maili służy tylko do podziału serii powitalnej na sprzedażowe i wartościowe.",
-          "- Pojedynczych zamówień i przychodu z poszczególnych kampanii czy automatów — widzimy tylko liczby zbiorcze sklepu (API zwraca zamówienia z danymi kupującego, więc ich nie pobieramy).",
+          "- Pojedynczych zamówień i przychodu z poszczególnych kampanii — widzimy tylko liczby zbiorcze sklepu i automatów (API zwraca zamówienia z danymi kupującego, więc ich nie pobieramy).",
           "- Statusu domeny nadawcy i przyrostu bazy w czasie.",
           "- Progi w kolumnie „Problemy” (wypisy > 0,5%, kliknięcia < 0,5%, odbicia > 2%, ocena od 200 wysłanych) to orientacyjne granice z praktyki. Skargi: Google wymaga poniżej 0,3% i zaleca poniżej 0,1%.", ""]
     if D.get("niedostepne"):
@@ -796,7 +1045,7 @@ def raport(D):
     if D.get("ostrzezenia"):
         L += ["**Ostrzeżenia:**", ""] + [f"- {x}" for x in D["ostrzezenia"]] + [""]
     L += [f"_Zapytań do API: {D['zapytan_api']}._", ""]
-    L += sekcja_dla_ai(D.get("_najwazniejsze") or [], D.get("_rekomendacje") or [], ["Pojedynczych zamówień i przychodu z poszczególnych kampanii i automatów (widzimy tylko liczby zbiorcze sklepu).", "Statusu domeny nadawcy i przyrostu bazy w czasie.", "Czy oferta w mailach ma sens — treść maili służy tylko do podziału serii powitalnej."])
+    L += sekcja_dla_ai(D.get("_najwazniejsze") or [], D.get("_rekomendacje") or [], ["Pojedynczych zamówień i przychodu z poszczególnych kampanii (widzimy tylko liczby zbiorcze sklepu i automatów).", "Statusu domeny nadawcy i przyrostu bazy w czasie.", "Czy oferta w mailach ma sens — treść maili służy tylko do podziału serii powitalnej."])
     L += ["---", "", STOPKA_RAPORTU, "", STOPKA_GWIAZDKA, ""]
     return "\n".join(L)
 

@@ -57,10 +57,10 @@ Tylko to, co jest w raporcie:
 
 - nazwy list (grup) i liczbę kontaktów na każdej — bez samych kontaktów,
 - przyrost i odpływ kontaktów w okresie audytu, źródła zapisów i powody usunięć (same liczby),
-- nazwy automatów, czy są włączone i ile osób przez nie przeszło,
+- nazwy automatów, czy są włączone i ile osób przez nie przeszło; w MailerLite także liczbę przejść przez każdy krok oraz zamówienia i przychód każdego automatu (same liczby),
 - tematy maili i ich wyniki: wysłane, otwarcia, kliknięcia, wypisy, skargi na spam, odbicia,
 - dla serii powitalnej: czy mail jest sprzedażowy, wartościowy czy mieszany, z krótkim powodem (np. „kod rabatowy, procent”) — sama treść maila nie trafia do raportu,
-- nazwy formularzy zapisu, ich wyświetlenia, zapisy i skuteczność,
+- nazwy formularzy zapisu, ich wyświetlenia, zapisy i skuteczność; w GetResponse także pop-upów i stron zapisu,
 - nazwę sklepu, walutę, liczbę zamówień i przychód w okresie audytu oraz to, ile zamówień nie ma przypisanego kontaktu,
 - w GetResponse: domenę adresu nadawcy (np. „@twojsklep.pl”, bez części przed „@”) i ostrzeżenia o jej ustawieniach,
 - czy maile mają włączone liczenie sprzedaży.

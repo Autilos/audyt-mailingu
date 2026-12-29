@@ -34,6 +34,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from seria_powitalna import klasyfikuj, wniosek_serii  # noqa: E402
 from rekomendacje import rekomendacja_serii, uloz, sekcja_dla_ai  # noqa: E402
 from wspolne import Postep, Pamiec, klucz_z_env_albo_pliku, przytnij, maskuj_wszystko, CALOSC, KOD  # noqa: E402
+from wspolne import BRAK, STAN_BEZ_WYNIKOW, BrakDodatku, liczba_albo_brak, calkowita_albo_brak, ile  # noqa: E402
 from porownanie_branzy import porownaj, konto_getresponse, sekcja as sekcja_branzy, wczytaj as wczytaj_branze, BRANZA_POKAZU  # noqa: E402
 
 PRZERWA = 0.3  # s między zapytaniami; limit GR to 80/s, ale w praktyce ~4/s bez 429
@@ -61,6 +62,9 @@ DOZWOLONE_SCIEZKI = [re.compile(x) for x in (
     r"^/shops$", r"^/shops/[A-Za-z0-9]+/orders$",
     r"^/statistics/ecommerce/(performance|revenue)$",
     r"^/forms$", r"^/from-fields$",
+    # Od v0.5.0: lista pop-upów i stron zapisu z ich statystykami. Kształt odpowiedzi sprawdzony
+    # na żywym koncie 29.12.2026; sito przepuszcza tylko nazwę, stan, typ i liczby.
+    r"^/popups$", r"^/lps$",
 )]
 # Zamówienia: tylko te pola (bez danych kupującego). contactId zamieniamy od razu na „jest / nie ma”.
 POLA_ZAMOWIEN = {"orderId", "totalPrice", "processedAt", "contactId", "status"}
@@ -82,8 +86,13 @@ def _domena(adres):
 
 
 _TRESC = {"subject": True, "content": {"html": True, "plain": True}}
-# flagi wiadomości (np. ecommerce_tracking) — API podaje je jako listę albo tekst; zostają tylko kody
-_FLAGI = lambda v: [KOD(x) for x in v if isinstance(x, str) and KOD(x)] if isinstance(v, list) else KOD(v)  # noqa: E731
+def _FLAGI(v):
+    """Flagi wiadomości (np. ecommerce_tracking) → lista kodów. API podaje je jako listę (autorespondery) albo tekst po
+    przecinku: „openrate,clicktrack,ecommerce_tracking” (newslettery, maile automatów)."""
+    v = v.split(",") if isinstance(v, str) else v if isinstance(v, list) else []
+    return [KOD(x.strip()) for x in v if isinstance(x, str) and KOD(x.strip())]
+
+
 # Z odpowiedzi zostają WYŁĄCZNIE te pola (wspolne.przytnij). CALOSC tylko przy statystykach (same liczby zbiorcze).
 # Pola słownikowe (status, waluta, daty) przechodzą jako KOD: krótki kod bez spacji — zdanie czy nazwisko odpada.
 # Tekstem swobodnym (True) zostają tylko nazwy i tematy, które właściciel konta sam wpisał.
@@ -110,8 +119,12 @@ WZORY_ODPOWIEDZI = [(re.compile(r), w) for r, w in (
     (r"^/shops/[A-Za-z0-9]+/orders$", {"orderId": KOD, "totalPrice": KOD, "processedAt": KOD, "status": KOD,
                                        "contactId": lambda v: bool(v)}),
     (r"^/statistics/ecommerce/(performance|revenue)$", CALOSC),
-    (r"^/forms$", {"formId": KOD, "name": True, "status": KOD, "visitors": True, "uniqueVisitors": True, "subscribed": True,
-                   "subscriptionRate": True, "createdOn": KOD}),
+    (r"^/forms$", {"formId": KOD, "name": True, "status": KOD, "visitors": liczba_albo_brak, "subscribed": liczba_albo_brak,
+                   "statistics": {"visitors": liczba_albo_brak, "subscribed": liczba_albo_brak}}),
+    (r"^/popups$", {"name": True, "status": KOD, "type": KOD,
+                    "statistics": {k: liczba_albo_brak for k in ("views", "leads", "ctr")}}),
+    (r"^/lps$", {"name": True, "status": KOD,
+                 "statistics": {k: liczba_albo_brak for k in ("visits", "leads", "subscriptionRate")}}),
     (r"^/from-fields$", {"email": _domena, "isActive": KOD, "isDefault": KOD,
                          "domain": {"status": KOD, "DKIMWarning": KOD, "hasDMARCWarning": KOD}}),
 )]
@@ -146,7 +159,14 @@ class GR:
         self.niedostepne = []  # endpointy z 404 — funkcja niedostępna na koncie/planie
         self.ostrzezenia = []
 
-    def get(self, sciezka, params=None, opcjonalny=False):
+    def get(self, sciezka, params=None, opcjonalny=False, dodatek=False):
+        """dodatek=True: każdy błąd API (także brak uprawnień) → BrakDodatku zamiast przerwania audytu."""
+        def przerwij(komunikat, kod=None):
+            if dodatek:
+                raise BrakDodatku(kod)
+            sys.exit(komunikat)
+
+        ostatnia = 2 if dodatek else 4
         url = self.api + sciezka
         if self.api not in DOZWOLONE_API:
             sys.exit("Nieoczekiwany adres API — przerwano, klucz nie zostanie wysłany.")
@@ -158,7 +178,7 @@ class GR:
         if isinstance(z_pamieci, dict):
             # pamięć ze starszej wersji też przechodzi przez sito
             return przytnij_odpowiedz(sciezka, z_pamieci.get("d")), z_pamieci.get("h") or {}
-        for proba in range(5):
+        for proba in range(ostatnia + 1):
             time.sleep(PRZERWA)
             self.zapytan += 1
             try:
@@ -167,7 +187,7 @@ class GR:
                 try:
                     d = przytnij_odpowiedz(sciezka, json.loads(surowe))
                 except ValueError:
-                    sys.exit(f"API zwróciło odpowiedź, która nie jest JSON-em ({sciezka}). Sprawdź adres --api i połączenie (proxy, zapora).")
+                    przerwij(f"API zwróciło odpowiedź, która nie jest JSON-em ({sciezka}). Sprawdź adres --api i połączenie (proxy, zapora).")
                 finally:
                     surowe = None  # surowa odpowiedź nie jest nigdzie zapisywana ani wypisywana
                 h = {k.lower(): v for k, v in r.headers.items() if k.lower() in ("totalpages", "totalcount")}
@@ -175,11 +195,11 @@ class GR:
                     self.pamiec.zapisz(url, {"d": d, "h": h})
                 return d, h
             except (socket.timeout, TimeoutError, http.client.IncompleteRead, ConnectionError):
-                if proba < 4:
+                if proba < ostatnia:
                     print("  serwer GetResponse odpowiada wolno — ponawiam", file=sys.stderr, flush=True)
                     time.sleep(5 * (proba + 1))
                     continue
-                sys.exit("Połączenie z API GetResponse zrywa się — przerwano. Uruchom ponownie za kilka minut.")
+                przerwij("Połączenie z API GetResponse zrywa się — przerwano. Uruchom ponownie za kilka minut.")
             except urllib.error.HTTPError as e:
                 e.close()  # treść odpowiedzi z błędem nie jest czytana ani wypisywana (mogłaby zawierać dane)
                 if 300 <= e.code < 400:
@@ -192,6 +212,8 @@ class GR:
                     print(f"  limit zapytań — czekam {czekaj} s", file=sys.stderr)
                     time.sleep(min(czekaj, 600))
                     continue
+                if dodatek and e.code < 500:
+                    raise BrakDodatku(e.code)
                 if e.code == 403 and opcjonalny:
                     if sciezka not in self.niedostepne:
                         self.niedostepne.append(sciezka + " (brak uprawnień klucza)")
@@ -202,22 +224,28 @@ class GR:
                     if sciezka not in self.niedostepne:
                         self.niedostepne.append(sciezka)
                     return None, {"_404": True}
-                if e.code >= 500 and proba < 4:
+                if e.code >= 500 and proba < ostatnia:
                     time.sleep(3 * (proba + 1))
                     continue
-                sys.exit(f"API GetResponse zwróciło błąd {e.code} dla {sciezka} — przerwano.")
+                przerwij(f"API GetResponse zwróciło błąd {e.code} dla {sciezka} — przerwano.", e.code)
             except urllib.error.URLError:
-                if proba < 4:
+                if proba < ostatnia:
                     time.sleep(3 * (proba + 1))
                     continue
-                sys.exit("Brak połączenia z API GetResponse (sieć, proxy albo zapora) — przerwano. Sprawdź adres --api.")
-        sys.exit(f"API GetResponse nie odpowiedziało po 5 próbach ({sciezka}) — przerwano, żeby raport nie był oparty na brakujących danych. Uruchom ponownie za kilka minut.")
+                przerwij("Brak połączenia z API GetResponse (sieć, proxy albo zapora) — przerwano. Sprawdź adres --api.")
+        przerwij(f"API GetResponse nie odpowiedziało po 5 próbach ({sciezka}) — przerwano, żeby raport nie był oparty na brakujących danych. Uruchom ponownie za kilka minut.")
 
-    def wszystkie(self, sciezka, params=None, per_page=100, max_stron=50, opcjonalny=False):
+    def wszystkie(self, sciezka, params=None, per_page=100, max_stron=50, opcjonalny=False, dodatek=False):
         wynik = []
         for strona in range(1, max_stron + 1):
             p = dict(params or {}, perPage=per_page, page=strona)
-            d, h = self.get(sciezka, p, opcjonalny=opcjonalny)
+            try:
+                d, h = self.get(sciezka, p, opcjonalny=opcjonalny, dodatek=dodatek)
+            except BrakDodatku:
+                if strona == 1:
+                    raise
+                self.ostrzezenia.append(f"{sciezka}: kolejna strona niedostępna — dane mogą być niepełne.")
+                break
             if not d:
                 break
             wynik += d
@@ -240,22 +268,34 @@ def liczba(x):
 
 
 def proc(a, b):
-    return round(100.0 * a / b, 2) if b else None
+    return round(100.0 * a / b, 2) if b and a is not None else None
+
+
+def wyniki_ze_statystyk(d):
+    """Odpowiedź /newsletters|autoresponders/{id}/statistics → wyniki maila. Pole, którego API nie podało, zostaje None
+    („brak danych” w raporcie), a nie 0. Wyjątek: pusta lista to mail nigdy niewysłany — sprawdzone na żywym koncie 29.12.2026
+    (tak odpowiadają m.in. maile automatu, przez który nikt nie przeszedł)."""
+    if d == []:
+        d = [{"sent": 0}]
+    s = d[0] if isinstance(d, list) and d and isinstance(d[0], dict) else {}
+    wys = calkowita_albo_brak(s.get("sent"))
+
+    def odsetek(pole):
+        return proc(liczba_albo_brak(s.get(pole)), wys)
+    return {
+        "wyslane": wys,
+        "otwarcia_ludzi_proc": odsetek("uniqueHumanOpened"),
+        "klikniecia_ludzi_proc": odsetek("uniqueHumanClicked"),
+        "wypisy_proc": odsetek("unsubscribed"),
+        "skargi_proc": odsetek("complaints"),
+        "odbicia_proc": odsetek("bounced"),
+        "okres": s.get("timeInterval", ""),
+    }
 
 
 def stat_maila(gr, nid):
     d, _ = gr.get(f"/newsletters/{nid}/statistics", {"query[groupBy]": "total"})
-    s = (d or [{}])[0] if isinstance(d, list) else {}
-    wys = liczba(s.get("sent"))
-    return {
-        "wyslane": int(wys),
-        "otwarcia_ludzi_proc": proc(liczba(s.get("uniqueHumanOpened")), wys),
-        "klikniecia_ludzi_proc": proc(liczba(s.get("uniqueHumanClicked")), wys),
-        "wypisy_proc": proc(liczba(s.get("unsubscribed")), wys),
-        "skargi_proc": proc(liczba(s.get("complaints")), wys),
-        "odbicia_proc": proc(liczba(s.get("bounced")), wys),
-        "okres": s.get("timeInterval", ""),
-    }
+    return wyniki_ze_statystyk(d)
 
 
 def problemy_maila(m):
@@ -263,7 +303,9 @@ def problemy_maila(m):
     if m["wyslane"] == 0:
         p.append("nigdy nie wysłany")
         return p
-    if m["wyslane"] >= 200:
+    if m["wyslane"] is None:
+        p.append("API nie podało liczby wysłanych")
+    elif m["wyslane"] >= 200:
         if (m["wypisy_proc"] or 0) > 0.5:
             p.append("dużo wypisów " + f(m["wypisy_proc"]))
         if (m["skargi_proc"] or 0) >= 0.3:
@@ -293,12 +335,16 @@ def dopasuj(tekst, slowa):
 
 
 def suma_pola(d, pole):
-    """Sumuje liczbowe pole w odpowiedzi statystyk (lista wierszy albo słownik lista→wiersze)."""
+    """Sumuje liczbowe pole w odpowiedzi statystyk (lista wierszy albo słownik lista→wiersze).
+    None = API nie podało tego pola w żadnym wierszu (to nie to samo co 0)."""
     if isinstance(d, dict):
-        return sum(suma_pola(v, pole) for v in d.values())
-    if isinstance(d, list):
-        return sum(liczba(x.get(pole)) if isinstance(x, dict) else 0 for x in d)
-    return 0
+        wartosci = [suma_pola(v, pole) for v in d.values()]
+    elif isinstance(d, list):
+        wartosci = [liczba_albo_brak(x.get(pole)) for x in d if isinstance(x, dict)]
+    else:
+        return None
+    znane = [v for v in wartosci if v is not None]
+    return sum(znane) if znane else None
 
 
 def sumy_zrodel(d):
@@ -335,9 +381,14 @@ def zdrowie_bazy(gr, ids, od, dzis):
     zr.pop("summary", None)
     pw = sumy_zrodel(usu)
     pw.pop("summary", None)
-    return {"dodani": int(suma_pola(ls, "addedSubscribers")), "usunieci": int(suma_pola(ls, "removedSubscribers")),
-            "zrodla": {k: int(v) for k, v in sorted(zr.items(), key=lambda x: -x[1]) if v},
-            "powody_usuniec": {k: int(v) for k, v in sorted(pw.items(), key=lambda x: -x[1]) if v}}
+    return {"dodani": calkowita_albo_brak(suma_pola(ls, "addedSubscribers")),
+            "usunieci": calkowita_albo_brak(suma_pola(ls, "removedSubscribers")),
+            "zrodla": None if zap is None else {k: int(v) for k, v in sorted(zr.items(), key=lambda x: -x[1]) if v},
+            "powody_usuniec": None if usu is None else {k: int(v) for k, v in sorted(pw.items(), key=lambda x: -x[1]) if v}}
+
+
+def baza_sie_kurczy(zb):
+    return bool(zb) and None not in (zb["dodani"], zb["usunieci"]) and zb["usunieci"] > zb["dodani"]
 
 
 PROG_KONWERSJI_FORMULARZA = 1.0   # % zapisów z odwiedzin — orientacyjny próg praktyczny, nie norma
@@ -346,23 +397,74 @@ MIN_ODWIEDZIN_FORMULARZA = 200
 
 def formularze(gr):
     """Formularze zapisu: odwiedziny, zapisy, konwersja (statystyki, bez kontaktów). None = brak dostępu."""
-    lista = gr.wszystkie("/forms", {"fields": "formId,name,status,visitors,uniqueVisitors,subscribed,subscriptionRate,createdOn"},
-                         opcjonalny=True)
+    lista = gr.wszystkie("/forms", opcjonalny=True)
     if any(x.startswith("/forms") for x in gr.niedostepne):
         return None
     wynik = []
     for x in lista:
-        odw, zap = int(liczba(x.get("visitors"))), int(liczba(x.get("subscribed")))
-        konw = liczba(x.get("subscriptionRate")) if x.get("subscriptionRate") is not None else proc(zap, odw)
+        # Według dokumentacji liczby są w „statistics”; przyjmujemy też główny poziom, bo na żywym koncie tego nie sprawdziliśmy.
+        # Konwersję liczymy sami: nie wiadomo, czy subscriptionRate z API to ułamek (0,59), czy procent (59).
+        st = x.get("statistics") if isinstance(x.get("statistics"), dict) else {}
+        odw, zap = (calkowita_albo_brak(x.get(k) if st.get(k) is None else st.get(k)) for k in ("visitors", "subscribed"))
+        konw = proc(zap, odw)
         aktywny = (x.get("status") or "") in ("enabled", "published", "active")
         uwagi = []
         if aktywny and odw == 0:
             uwagi.append("włączony, ale bez odwiedzin")
-        elif odw >= MIN_ODWIEDZIN_FORMULARZA and konw is not None and konw < PROG_KONWERSJI_FORMULARZA:
+        elif niska_konwersja(odw, konw):
             uwagi.append(f"niska konwersja ({f(round(konw, 2))})")
         wynik.append({"nazwa": czysc(x.get("name")), "status": x.get("status"), "odwiedziny": odw, "zapisy": zap,
                       "konwersja_proc": None if konw is None else round(konw, 2), "uwagi": uwagi})
-    return sorted(wynik, key=lambda x: -x["odwiedziny"])
+    return sorted(wynik, key=lambda x: -ile(x["odwiedziny"]))
+
+
+def niska_konwersja(odwiedziny, konwersja):
+    return ile(odwiedziny) >= MIN_ODWIEDZIN_FORMULARZA and konwersja is not None and konwersja < PROG_KONWERSJI_FORMULARZA
+
+
+TYPY_POPUPOW = {"popup": "wyskakujący", "inline": "osadzony na stronie"}
+
+
+def miejsca_zapisu(gr, sciezka, pole_odslon, pole_odsetka, od, dzis):
+    """Wyniki pop-upów (/popups) albo stron zapisu (/lps) za okres audytu: odsłony, zapisy i odsetek zapisów.
+    Zwraca {"powod": None albo dlaczego brak danych, "pozycje": [...]}. Brak dostępu nie przerywa audytu."""
+    # Sama data: z godziną API odpowiada 400, choć dokumentacja mówi „date-time” (sprawdzone na żywym koncie 29.12.2026).
+    q = {"stats[from]": od.isoformat(), "stats[to]": dzis.isoformat()}
+    try:
+        lista = gr.wszystkie(sciezka, q, dodatek=True)
+    except BrakDodatku as e:
+        return {"powod": e.powod, "pozycje": []}
+    wynik = []
+    for x in lista:
+        if not isinstance(x, dict):
+            continue
+        st = x.get("statistics") if isinstance(x.get("statistics"), dict) else {}
+        odslony, zapisy = calkowita_albo_brak(st.get(pole_odslon)), calkowita_albo_brak(st.get("leads"))
+        # Liczymy sami z liczb całkowitych; odsetek z API (strony zapisu: zaokrąglony) tylko, gdy brakuje jednej z nich.
+        konw = proc(zapisy, odslony)
+        if konw is None and odslony != 0 and pole_odsetka:
+            konw = liczba_albo_brak(st.get(pole_odsetka))
+        klik = liczba_albo_brak(st.get("ctr"))
+        # Pop-up z samym przyciskiem (np. link do promocji) nie zbiera zapisów: API podaje wtedy kliknięcia i 0 zapisów.
+        # W pop-upach z zapisem jest odwrotnie — kliknięcia mają 0, choć ludzie się zapisują (sprawdzone na żywym koncie).
+        przycisk = zapisy == 0 and (klik or 0) > 0
+        if przycisk:
+            konw = None
+        elif klik == 0 and ile(zapisy) > 0:
+            klik = None
+        klik = None if klik is None else round(klik, 2)
+        uwagi = []
+        opublikowany = x.get("status") == "published"
+        if opublikowany and odslony == 0:
+            uwagi.append("opublikowany, ale bez wyświetleń w tym okresie" if sciezka == "/popups" else "bez wizyt w tym okresie")
+        elif przycisk:
+            uwagi.append("sam przycisk, bez zapisu — oceniaj po kliknięciach")
+        elif opublikowany and niska_konwersja(odslony, konw):
+            uwagi.append(f"mało zapisów ({f(konw)})")
+        wynik.append({"nazwa": czysc(x.get("name")) or "—", "opublikowany": opublikowany if x.get("status") else None,
+                      "typ": TYPY_POPUPOW.get(x.get("type")), "odslony": odslony, "zapisy": zapisy, "konwersja_proc": konw,
+                      "klikniecia_proc": klik, "sam_przycisk": przycisk, "uwagi": uwagi})
+    return {"powod": None, "pozycje": sorted(wynik, key=lambda x: (not x["opublikowany"], -ile(x["odslony"])))}
 
 
 def nadawcy(gr):
@@ -395,13 +497,13 @@ def popraw_powitanie(D):
     grupy = [g for g in D.get("seria_powitalna") or [] if g["zrodlo"] == "autorespondery"]
     if len(grupy) < 2:
         return
-    najwieksza = max(grupy, key=lambda g: kontakty.get(g["lista"], 0))
+    najwieksza = max(grupy, key=lambda g: ile(kontakty.get(g["lista"])))
     if any(m["wlaczony"] for m in najwieksza["maile"]):
         return
     dzialajace = [g["lista"] for g in grupy if any(m["wlaczony"] and m["wyslane"] for m in g["maile"])]
     for x in D["lista_kontrolna"]:
         if x["automat"].startswith("Powitanie") and x["stan"] == "działa":
-            x["stan"] = (f"jest, ale na największej liście „{najwieksza['lista']}” ({zl(kontakty.get(najwieksza['lista'], 0))} kontaktów) "
+            x["stan"] = (f"jest, ale na największej liście „{najwieksza['lista']}” ({zl(kontakty.get(najwieksza['lista']))} kontaktów) "
                          "powitanie jest wyłączone" + (f"; działa tylko na: {', '.join(dzialajace)}" if dzialajace else ""))
 
 
@@ -414,16 +516,16 @@ def seria(gr, D):
     slowa = LISTA_KONTROLNA[0][1]
     grupy = {}
     for x in D["autorespondery"]:
-        if x["wyslane"] == 0 and x["status"] != "enabled":
+        if not x["wyslane"] and x["status"] != "enabled":
             continue
         grupy.setdefault(("autorespondery", x.get("lista") or "—"), []).append(x)
     for x in D["maile_automatow"]:
         if x.get("typ") == "automat" and dopasuj((x["nazwa"] or "") + " " + (x["temat"] or ""), slowa) \
-                and not (x["wyslane"] == 0 and x["status"] != "enabled"):
+                and not (not x["wyslane"] and x["status"] != "enabled"):
             grupy.setdefault(("automat", ""), []).append(x)
     wynik, pobrane = [], 0
-    for (zrodlo, lista), maile in sorted(grupy.items(), key=lambda kv: -sum(m["wyslane"] for m in kv[1])):
-        maile.sort(key=lambda m: (m.get("dzien_cyklu") is None, m.get("dzien_cyklu") or 0, -m["wyslane"]))
+    for (zrodlo, lista), maile in sorted(grupy.items(), key=lambda kv: -sum(ile(m["wyslane"]) for m in kv[1])):
+        maile.sort(key=lambda m: (m.get("dzien_cyklu") is None, m.get("dzien_cyklu") or 0, -ile(m["wyslane"])))
         pozycje = []
         for m in maile:
             html_tresc = None
@@ -498,13 +600,15 @@ def main():
     for l in listy:
         # liczba kontaktów ze statystyk listy (bez czytania kontaktów)
         d, _ = gr.get("/campaigns/statistics/list-size", {"query[campaignId]": l["campaignId"], "query[groupBy]": "total"})
-        D["listy"].append({"nazwa": l.get("name"), "kontakty": int(suma_pola(d, "totalSubscribers")),
+        D["listy"].append({"nazwa": l.get("name"), "kontakty": calkowita_albo_brak(suma_pola(d, "totalSubscribers")),
                            "podwojne": (l.get("optinTypes") or {}).get("webform") if isinstance(l.get("optinTypes"), dict) else None})
-    D["listy"].sort(key=lambda x: -x["kontakty"])
+    D["listy"].sort(key=lambda x: -ile(x["kontakty"]))
     D["zdrowie_bazy"] = zdrowie_bazy(gr, [l["campaignId"] for l in listy], od, dzis)
 
     postep("1/6 formularze i adresy nadawcy")
     D["formularze"] = formularze(gr)
+    D["popupy"] = miejsca_zapisu(gr, "/popups", "views", None, od, dzis)
+    D["strony_zapisu"] = miejsca_zapisu(gr, "/lps", "visits", "subscriptionRate", od, dzis)
     D["nadawcy"] = nadawcy(gr)
     nazwy_list = {l["campaignId"]: l.get("name") for l in listy}
 
@@ -519,8 +623,10 @@ def main():
         st = w.get("subscriberStatistics") or {}
         start = (w.get("dateStart") or "")[:10]
         aktywny = w.get("status") == "active"
-        zakonczyli, w_trakcie = int(st.get("completedCount") or 0), int(st.get("inProgressCount") or 0)
+        zakonczyli, w_trakcie = calkowita_albo_brak(st.get("completedCount")), calkowita_albo_brak(st.get("inProgressCount"))
         uwagi = []
+        if None in (zakonczyli, w_trakcie):
+            uwagi.append("API nie podało, ile osób przeszło")
         if aktywny and zakonczyli == 0 and w_trakcie == 0:
             mlody = start and (dzis - dt.date.fromisoformat(start)).days < 14
             uwagi.append("włączony < 14 dni, za wcześnie na ocenę" if mlody else "włączony, ale nikt przez niego nie przeszedł")
@@ -537,25 +643,17 @@ def main():
         m = stat_maila(gr, n["newsletterId"])
         m.update({"nazwa": n.get("name"), "temat": czysc(n.get("subject")), "status": n.get("status"),
                   "utworzony": (n.get("createdOn") or "")[:10], "id": n["newsletterId"], "typ": "automat",
-                  "liczy_przychod": "ecommerce_tracking" in (n.get("flags") or "")})
+                  "liczy_przychod": "ecommerce_tracking" in (n.get("flags") or [])})
         m["problemy"] = problemy_maila(m)
         D["maile_automatow"].append(m)
-    D["maile_automatow"].sort(key=lambda x: -x["wyslane"])
+    D["maile_automatow"].sort(key=lambda x: -ile(x["wyslane"]))
 
     postep("4/6 autorespondery")
     ar = gr.wszystkie("/autoresponders")
     D["autorespondery"] = []
     for x in ar:
         d, _ = gr.get(f"/autoresponders/{x['autoresponderId']}/statistics", {"query[groupBy]": "total"})
-        s = (d or [{}])[0] if isinstance(d, list) else {}
-        wys = liczba(s.get("sent"))
-        m = {"wyslane": int(wys),
-             "otwarcia_ludzi_proc": proc(liczba(s.get("uniqueHumanOpened")), wys),
-             "klikniecia_ludzi_proc": proc(liczba(s.get("uniqueHumanClicked")), wys),
-             "wypisy_proc": proc(liczba(s.get("unsubscribed")), wys),
-             "skargi_proc": proc(liczba(s.get("complaints")), wys),
-             "odbicia_proc": proc(liczba(s.get("bounced")), wys),
-             "okres": s.get("timeInterval", ""),
+        m = {**wyniki_ze_statystyk(d),
              "nazwa": x.get("name"), "temat": czysc(x.get("subject")), "status": x.get("status"),
              "utworzony": (x.get("createdOn") or "")[:10], "typ": "autoresponder",
              "dzien_cyklu": (x.get("triggerSettings") or {}).get("dayOfCycle"),
@@ -566,7 +664,7 @@ def main():
         m["problemy"] = problemy_maila(m)
         D["autorespondery"].append(m)
     D["maile_automatow"] += D["autorespondery"]
-    D["maile_automatow"].sort(key=lambda x: -x["wyslane"])
+    D["maile_automatow"].sort(key=lambda x: -ile(x["wyslane"]))
 
     postep(f"5/6 newslettery z {a.dni} dni")
     bc = gr.wszystkie("/newsletters", {"query[type]": "broadcast", "query[sendOn][from]": od.isoformat(),
@@ -580,7 +678,7 @@ def main():
             continue  # zaplanowane na przyszłość
         m = stat_maila(gr, n["newsletterId"])
         m.update({"nazwa": n.get("name"), "temat": czysc(n.get("subject")), "wyslany": n["sendOn"][:10],
-                  "liczy_przychod": "ecommerce_tracking" in (n.get("flags") or "")})
+                  "liczy_przychod": "ecommerce_tracking" in (n.get("flags") or [])})
         m["problemy"] = problemy_maila(m)
         D["newslettery"].append(m)
 
@@ -595,8 +693,8 @@ def main():
         sk = {"nazwa": s.get("name"), "waluta": s.get("currency"),
               "raport_zamowienia": ((pf or {}).get("order") or {}).get("orders"),
               "raport_przychod": ((pf or {}).get("revenue") or {}).get("revenue"),
-              "przychod_gr": round(sum(liczba(x.get("revenue")) for x in szereg), 2) if szereg else None,
-              "zamowienia_gr_statystyka": int(sum(liczba(x.get("orders")) for x in szereg)) if szereg else None}
+              "przychod_gr": None if suma_pola(szereg, "revenue") is None else round(suma_pola(szereg, "revenue"), 2),
+              "zamowienia_gr_statystyka": calkowita_albo_brak(suma_pola(szereg, "orders"))}
         if not a.bez_zamowien:
             n = suma = bez = 0
             stop = False
@@ -634,10 +732,13 @@ def main():
         if nazwa.startswith("Powitanie"):
             # klasyczny autoresponder = cykl maili liczony od dnia zapisu, czyli z definicji seria powitalna
             maile_tr += [x for x in D["autorespondery"] if x.get("dzien_cyklu") == 0 and x not in maile_tr]
-        maile_tr.sort(key=lambda x: (x["status"] != "enabled", -x["wyslane"]))
-        if any(x["aktywny"] and (x["zakonczyli"] + x["w_trakcie"]) > 0 for x in auto) or \
-                any(x["wyslane"] > 0 and x["status"] == "enabled" for x in maile_tr):
+        maile_tr.sort(key=lambda x: (x["status"] != "enabled", -ile(x["wyslane"])))
+        if any(x["aktywny"] and (ile(x["zakonczyli"]) + ile(x["w_trakcie"])) > 0 for x in auto) or \
+                any(ile(x["wyslane"]) > 0 and x["status"] == "enabled" for x in maile_tr):
             stan = "działa"
+        elif any(x["aktywny"] and None in (x["zakonczyli"], x["w_trakcie"]) for x in auto) or \
+                any(x["wyslane"] is None and x["status"] == "enabled" for x in maile_tr):
+            stan = STAN_BEZ_WYNIKOW
         elif auto or maile_tr:
             stan = "jest, ale nie działa (wyłączony albo nikt nie przechodzi)"
         else:
@@ -676,9 +777,19 @@ def f(x, suf="%"):
     return "—" if x is None else f"{str(x).replace('.', ',')}{suf}"
 
 
+def fm(m, klucz):
+    """Odsetek z wyników maila: „—” przy zerze wysłanych (nie ma z czego liczyć), „brak danych”, gdy API go nie podało."""
+    return BRAK if m[klucz] is None and m["wyslane"] != 0 else f(m[klucz])
+
+
+def fk(x, pole):
+    """Konwersja formularza: „—” przy zerze odsłon, „brak danych”, gdy API nie podało liczb."""
+    return BRAK if x["konwersja_proc"] is None and x[pole] != 0 else f(x["konwersja_proc"])
+
+
 def zl(x):
     if x is None:
-        return "—"
+        return BRAK
     try:
         return f"{float(x):,.0f}".replace(",", " ")
     except (TypeError, ValueError):
@@ -708,7 +819,7 @@ def klucze_problemow(D):
     """Znaleziska audytu → klucze rekomendacji (z modułu rekomendacje). Tylko to, co wykryto."""
     k = {}
     for i, x in enumerate(D["lista_kontrolna"]):
-        if x["stan"] != "działa":
+        if x["stan"] not in ("działa", STAN_BEZ_WYNIKOW):
             k[KLUCZ_LISTY[i]] = ""
     martwe = [x["nazwa"] for x in D["automaty"] if "nikt przez niego nie przeszedł" in " ".join(x["uwagi"])]
     if martwe:
@@ -732,8 +843,8 @@ def klucze_problemow(D):
     wypisy = [x["temat"] for x in zywe if any(p.startswith("dużo wypisów") for p in x["problemy"])]
     if wypisy:
         k["duzo_wypisow"] = "; ".join(wypisy[:3])
-    if any(x["wyslane"] > 0 and not x["liczy_przychod"] for x in zywe):
-        n_bs = sum(1 for x in zywe if x["wyslane"] > 0 and not x["liczy_przychod"])
+    if any(ile(x["wyslane"]) > 0 and not x["liczy_przychod"] for x in zywe):
+        n_bs = sum(1 for x in zywe if ile(x["wyslane"]) > 0 and not x["liczy_przychod"])
         k["bez_sledzenia"] = f"{n_bs} {odm(n_bs, 'mail', 'maile', 'maili')}"
     nigdy = [x["temat"] for x in D["maile_automatow"] if x["status"] == "enabled" and x["wyslane"] == 0]
     if nigdy:
@@ -744,12 +855,16 @@ def klucze_problemow(D):
         if any(u.startswith("ostrzeżenie") for u in n["uwagi"]):
             k["nadawca_darmowy" if n["domena"] in DARMOWE_DOMENY else "dkim_dmarc"] = n["domena"]
     zb = D.get("zdrowie_bazy")
-    if zb and zb["usunieci"] > zb["dodani"] and zb["usunieci"] > 0:
+    if baza_sie_kurczy(zb):
         k["odplyw_bazy"] = f"+{zl(zb['dodani'])} / −{zl(zb['usunieci'])}"
-    fb = [x["nazwa"] for x in D.get("formularze") or [] if "bez odwiedzin" in " ".join(x["uwagi"])]
+    popupy = (D.get("popupy") or {}).get("pozycje") or []
+    strony = (D.get("strony_zapisu") or {}).get("pozycje") or []
+    fb = [x["nazwa"] for x in D.get("formularze") or [] if "bez odwiedzin" in " ".join(x["uwagi"])] + \
+        [x["nazwa"] for x in popupy if "bez wyświetleń" in " ".join(x["uwagi"])]
     if fb:
         k["formularz_bez_ruchu"] = "; ".join(fb[:3])
-    fn = [x["nazwa"] for x in D.get("formularze") or [] if "niska konwersja" in " ".join(x["uwagi"])]
+    fn = [x["nazwa"] for x in D.get("formularze") or [] if "niska konwersja" in " ".join(x["uwagi"])] + \
+        [x["nazwa"] for x in popupy + strony if "mało zapisów" in " ".join(x["uwagi"])]
     if fn:
         k["formularz_niska_konwersja"] = "; ".join(fn[:3])
     nl = D["newslettery"]
@@ -764,7 +879,7 @@ def klucze_problemow(D):
 def sekcja_rekomendacji(D):
     serie, dobre = [], []
     for g in D.get("seria_powitalna") or []:
-        if not any(m["wyslane"] for m in g["maile"]):
+        if all(m["wyslane"] == 0 for m in g["maile"]):
             continue  # seria, która nigdy nic nie wysłała — obsługuje ją rada „maile, które nigdy nie wyszły”
         gdzie = f"lista „{g['lista']}”" if g["zrodlo"] == "autorespondery" else "maile z automatów"
         rs = rekomendacja_serii(g["maile"])
@@ -785,6 +900,43 @@ def sekcja_rekomendacji(D):
     return L + [""]
 
 
+def tak_nie(x):
+    return BRAK if x is None else ("tak" if x else "nie")
+
+
+def sekcja_miejsc_zapisu(D):
+    """Nowe formularze i pop-upy (/popups) oraz strony zapisu (/lps): wyniki za okres audytu."""
+    L = []
+    for klucz, tytul, czego, naglowek in (
+            ("popupy", "Pop-upy i nowe formularze", "pop-upów ani nowych formularzy",
+             "| Nazwa | Rodzaj | Opublikowany | Wyświetlenia | Zapisy | Zapisy na 100 wyświetleń | Kliknięcia | Uwagi |"),
+            ("strony_zapisu", "Strony zapisu (landing page)", "stron zapisu",
+             "| Nazwa | Opublikowana | Wizyty | Zapisy | Zapisy na 100 wizyt | Uwagi |")):
+        P = D.get(klucz)
+        if P is None:
+            continue
+        L += [f"### {tytul}", ""]
+        if P["powod"]:
+            L += [f"**Brak danych** — {P['powod']}. Reszta audytu jest kompletna; te wyniki zobaczysz w panelu GetResponse.", ""]
+            continue
+        if not P["pozycje"]:
+            L += [f"Na koncie nie ma {czego}.", ""]
+            continue
+        L += [naglowek, "|" + "---|" * (naglowek.count("|") - 1)]
+        for x in P["pozycje"][:20]:
+            odsetek = "—" if x["odslony"] == 0 or x["sam_przycisk"] else BRAK if x["konwersja_proc"] is None else f(x["konwersja_proc"], "")
+            if klucz == "popupy":
+                klik = "—" if x["odslony"] == 0 or (x["klikniecia_proc"] is None and ile(x["zapisy"]) > 0) else BRAK if x["klikniecia_proc"] is None else f(x["klikniecia_proc"])
+                L.append(f"| {x['nazwa']} | {x['typ'] or BRAK} | {tak_nie(x['opublikowany'])} | {zl(x['odslony'])} | {zl(x['zapisy'])} | {odsetek} | {klik} | {', '.join(x['uwagi'])} |")
+            else:
+                L.append(f"| {x['nazwa']} | {tak_nie(x['opublikowany'])} | {zl(x['odslony'])} | {zl(x['zapisy'])} | {odsetek} | {', '.join(x['uwagi'])} |")
+        if len(P["pozycje"]) > 20:
+            L += ["", f"W tabeli jest 20 z {len(P['pozycje'])} — najpierw opublikowane, od najczęściej oglądanych."]
+        L += ["", f"Liczby z okresu audytu (ostatnie {D['okno_dni']} dni). „Mało zapisów” to mniej niż 1 zapis na 100 odsłon przy co najmniej {MIN_ODWIEDZIN_FORMULARZA} odsłonach — orientacyjna granica z praktyki."
+              + (" „Kliknięcia” dotyczą pop-upów z przyciskiem; przy pop-upach z zapisem GetResponse ich nie liczy." if klucz == "popupy" else ""), ""]
+    return L
+
+
 def raport(D):
     L = [f"# Audyt e-mail marketingu — GetResponse ({D['data_audytu']})", ""]
     if D.get("pokaz"):
@@ -794,7 +946,7 @@ def raport(D):
 
     # najważniejsze
     naj = []
-    brak = [x for x in D["lista_kontrolna"] if x["stan"] != "działa"]
+    brak = [x for x in D["lista_kontrolna"] if x["stan"] not in ("działa", STAN_BEZ_WYNIKOW)]
     if brak:
         naj.append(f"Brakuje albo nie działa {len(brak)} z {len(D['lista_kontrolna'])} podstawowych automatów: "
                    + ", ".join(x["automat"].split(" (")[0].lower() for x in brak) + ".")
@@ -814,13 +966,17 @@ def raport(D):
             else:
                 naj.append(f"Adres nadawcy w domenie {n['domena']}: {', '.join(n['uwagi'])}. To bezpośrednio wpływa na to, czy maile trafiają do skrzynki odbiorczej — popraw w pierwszej kolejności (GetResponse → Adresy nadawcy / Domeny).")
     zb = D.get("zdrowie_bazy")
-    if zb and zb["usunieci"] > zb["dodani"] and zb["usunieci"] > 0:
+    if baza_sie_kurczy(zb):
         naj.append(f"Baza się kurczy: w tym okresie przybyło {zl(zb['dodani'])} kontaktów, ubyło {zl(zb['usunieci'])}.")
     fz = [x for x in (D.get("formularze") or []) if x["uwagi"]]
     if fz:
         naj.append(f"{len(fz)} {odm(len(fz), 'formularz zapisu ma', 'formularze zapisu mają', 'formularzy zapisu ma')} problem (brak odwiedzin albo niska konwersja) — szczegóły w sekcji Formularze.")
+    mz = [x for k in ("popupy", "strony_zapisu") for x in (D.get(k) or {}).get("pozycje") or [] if "mało zapisów" in " ".join(x["uwagi"])]
+    if mz:
+        naj.append(f"{len(mz)} {odm(len(mz), 'pop-up albo strona zapisu ma', 'pop-upy albo strony zapisu mają', 'pop-upów albo stron zapisu ma')} dużo odsłon, a mało zapisów: "
+                   + ", ".join(f"„{x['nazwa']}”" for x in mz[:3]) + " — liczby w sekcji Formularze zapisu.")
     wszystkie = D["maile_automatow"] + D["newslettery"]
-    wysylane = [x for x in wszystkie if x["wyslane"] > 0]
+    wysylane = [x for x in wszystkie if ile(x["wyslane"]) > 0]
     bez_przych = [x for x in wysylane if not x["liczy_przychod"]]
     if bez_przych:
         naj.append(f"{len(bez_przych)} z {len(wysylane)} wysyłanych maili nie ma włączonego śledzenia e-commerce (ustawienie w wiadomości) — sprzedaż z nich najpewniej nie jest przypisywana. Sprawdź w ustawieniach wiadomości: Śledzenie.")
@@ -845,7 +1001,7 @@ def raport(D):
     L += ["", "API GetResponse nie pokazuje warunków ani wyzwalaczy automatów — automat nazwany nietypowo może istnieć mimo „❓”.", "Porzucony koszyk i maile po zakupie może wysyłać sam sklep albo inny serwis (maile transakcyjne sklepu, wtyczka). Jeśli tak jest, brak takiego automatu tutaj nie jest problemem — nie warto go dublować.", ""]
 
     L += ["## Automatyzacje", "", "| Automat | Włączony | Zakończyli | W trakcie | Uwagi |", "|---|---|---|---|---|"]
-    for x in sorted(D["automaty"], key=lambda x: (not x["aktywny"], -(x["zakonczyli"] + x["w_trakcie"]))):
+    for x in sorted(D["automaty"], key=lambda x: (not x["aktywny"], -(ile(x["zakonczyli"]) + ile(x["w_trakcie"])))):
         L.append(f"| {x['nazwa']} | {'tak' if x['aktywny'] else 'nie'} | {zl(x['zakonczyli'])} | {zl(x['w_trakcie'])} | {'; '.join(x['uwagi']) or ''} |")
     if D["autorespondery"]:
         L += ["", f"Klasyczne autorespondery (maile w cyklu po zapisie): {len(D['autorespondery'])}, włączone: {sum(1 for x in D['autorespondery'] if x['status'] == 'enabled')}. Ich wyniki są w tabeli maili niżej."]
@@ -854,11 +1010,14 @@ def raport(D):
     L += ["## Maile z automatów (całe życie maila)", "",
           "Otwarcia i kliknięcia liczone bez botów (GetResponse odsiewa automatyczne otwarcia, np. Apple Mail). Powiązania mail → automat API nie podaje.", "",
           "| Temat | Wysłane | Otwarcia | Kliknięcia | Wypisy | Problemy |", "|---|---|---|---|---|---|"]
+    pominiete = sum(1 for x in D["maile_automatow"] if x["wyslane"] is None and x["status"] != "enabled")
     for x in D["maile_automatow"]:
-        if x["wyslane"] == 0 and x["status"] != "enabled":
+        if not x["wyslane"] and x["status"] != "enabled":
             continue  # nieużywany szkic
         typ = f" _(autoresponder, dzień {x['dzien_cyklu']})_" if x.get("typ") == "autoresponder" else ""
-        L.append(f"| {(x['temat'] or x['nazwa'])}{typ}{'' if x['status'] == 'enabled' else ' _(wyłączony)_'} | {zl(x['wyslane'])} | {f(x['otwarcia_ludzi_proc'])} | {f(x['klikniecia_ludzi_proc'])} | {f(x['wypisy_proc'])} | {', '.join(x['problemy'])} |")
+        L.append(f"| {(x['temat'] or x['nazwa'])}{typ}{'' if x['status'] == 'enabled' else ' _(wyłączony)_'} | {zl(x['wyslane'])} | {fm(x, 'otwarcia_ludzi_proc')} | {fm(x, 'klikniecia_ludzi_proc')} | {fm(x, 'wypisy_proc')} | {', '.join(x['problemy'])} |")
+    if pominiete:
+        L += ["", f"W tabeli nie ma {pominiete} {odm(pominiete, 'wyłączonego maila', 'wyłączonych maili', 'wyłączonych maili')}, dla których API nie podało wyników."]
     L += [""]
 
     L += ["## Seria powitalna (sprzedażowe vs wartościowe)", "",
@@ -871,21 +1030,28 @@ def raport(D):
               "| Dzień | Temat | Włączony | Wysłane | Otwarcia | Kliknięcia | Klasa | Dlaczego |", "|---|---|---|---|---|---|---|---|"]
         for m in g["maile"]:
             L.append(f"| {'—' if m['dzien'] is None else m['dzien']} | {m['temat']} | {'tak' if m['wlaczony'] else 'nie'} | {zl(m['wyslane'])} | "
-                     f"{f(m['otwarcia_ludzi_proc'])} | {f(m['klikniecia_ludzi_proc'])} | {m['klasa'].lower()} | {m['powod']} |")
+                     f"{fm(m, 'otwarcia_ludzi_proc')} | {fm(m, 'klikniecia_ludzi_proc')} | {m['klasa'].lower()} | {m['powod']} |")
         L += [""]
 
     L += [f"## Newslettery — ostatnie {D['okno_dni']} dni", ""]
     if nl:
-        w = sum(x["wyslane"] for x in nl)
+        w = None if all(x["wyslane"] is None for x in nl) else sum(ile(x["wyslane"]) for x in nl)
+        bez_liczb = sum(1 for x in nl if x["wyslane"] is None)
         def sr(k):
             war = [(x[k], x["wyslane"]) for x in nl if x[k] is not None and x["wyslane"]]
             return round(sum(a * b for a, b in war) / sum(b for _, b in war), 2) if war else None
-        L += [f"- Wysłanych newsletterów: **{len(nl)}** (średnio {tyg(len(nl) / (D['okno_dni'] / 7))} tygodniowo), łącznie {zl(w)} maili.",
-              f"- Średnio (ważone liczbą wysłanych): otwarcia ludzi {f(sr('otwarcia_ludzi_proc'))}, kliknięcia {f(sr('klikniecia_ludzi_proc'))}, wypisy {f(sr('wypisy_proc'))}, skargi {f(sr('skargi_proc'))}, odbicia {f(sr('odbicia_proc'))}.",
+
+        def srt(k):
+            return BRAK if sr(k) is None else f(sr(k))
+        L += [f"- Wysłanych newsletterów: **{len(nl)}** (średnio {tyg(len(nl) / (D['okno_dni'] / 7))} tygodniowo), "
+              + (f"łącznie {zl(w)} maili" if w is not None else "liczby wysłanych maili API nie podało")
+              + (f" (bez {bez_liczb}, dla których API nie podało liczby wysłanych)" if bez_liczb and w is not None else "") + ".",
+              f"- Średnio (ważone liczbą wysłanych): otwarcia ludzi {srt('otwarcia_ludzi_proc')}, kliknięcia {srt('klikniecia_ludzi_proc')}, wypisy {srt('wypisy_proc')}, skargi {srt('skargi_proc')}, odbicia {srt('odbicia_proc')}."
+              + (" Wartości „brak danych” nie wchodzą do średnich." if any(x[k] is None and x["wyslane"] != 0 for x in nl for k in ("otwarcia_ludzi_proc", "klikniecia_ludzi_proc", "wypisy_proc", "skargi_proc", "odbicia_proc")) else ""),
               f"- Ze śledzeniem e-commerce: {sum(1 for x in nl if x['liczy_przychod'])} z {len(nl)}.", "",
               "| Data | Temat | Wysłane | Kliknięcia | Wypisy | Problemy |", "|---|---|---|---|---|---|"]
         for x in nl[:25]:
-            L.append(f"| {x['wyslany']} | {x['temat']} | {zl(x['wyslane'])} | {f(x['klikniecia_ludzi_proc'])} | {f(x['wypisy_proc'])} | {', '.join(x['problemy'])} |")
+            L.append(f"| {x['wyslany']} | {x['temat']} | {zl(x['wyslane'])} | {fm(x, 'klikniecia_ludzi_proc')} | {fm(x, 'wypisy_proc')} | {', '.join(x['problemy'])} |")
         if len(nl) > 25:
             L.append(f"| … | jeszcze {len(nl) - 25} | | | | |")
     else:
@@ -896,30 +1062,32 @@ def raport(D):
 
     L += ["## Baza kontaktów", ""]
     if D.get("listy"):
-        L += ["| Lista | Kontakty |", "|---|---|"] + [f"| {x['nazwa']} | {zl(x['kontakty'])} |" for x in D["listy"] if x["kontakty"]]
-        puste = sum(1 for x in D["listy"] if not x["kontakty"])
+        L += ["| Lista | Kontakty |", "|---|---|"] + [f"| {x['nazwa']} | {zl(x['kontakty'])} |" for x in D["listy"] if x["kontakty"] != 0]
+        puste = sum(1 for x in D["listy"] if x["kontakty"] == 0)
         if puste:
             L.append(f"| {puste} {odm(puste, 'pusta lista', 'puste listy', 'pustych list')} | 0 |")
         L.append("")
     zb = D.get("zdrowie_bazy")
     if zb:
-        L += [f"- W ostatnich {D['okno_dni']} dniach przybyło **{zl(zb['dodani'])}** kontaktów, ubyło **{zl(zb['usunieci'])}** (bilans {'+' if zb['dodani'] >= zb['usunieci'] else ''}{zl(zb['dodani'] - zb['usunieci'])}).",
-              "- Źródła zapisów: " + (", ".join(f"{ZRODLA.get(k, k)} {zl(v)}" for k, v in zb["zrodla"].items()) or "brak") + ".",
-              "- Powody usunięć: " + (", ".join(f"{POWODY.get(k, k)} {zl(v)}" for k, v in zb["powody_usuniec"].items()) or "brak") + ".", ""]
+        L += [f"- W ostatnich {D['okno_dni']} dniach przybyło **{zl(zb['dodani'])}** kontaktów, ubyło **{zl(zb['usunieci'])}**"
+              + (f" (bilans {'+' if zb['dodani'] >= zb['usunieci'] else ''}{zl(zb['dodani'] - zb['usunieci'])})" if None not in (zb["dodani"], zb["usunieci"]) else "") + ".",
+              "- Źródła zapisów: " + (BRAK if zb["zrodla"] is None else ", ".join(f"{ZRODLA.get(k, k)} {zl(v)}" for k, v in zb["zrodla"].items()) or "brak") + ".",
+              "- Powody usunięć: " + (BRAK if zb["powody_usuniec"] is None else ", ".join(f"{POWODY.get(k, k)} {zl(v)}" for k, v in zb["powody_usuniec"].items()) or "brak") + ".", ""]
     else:
         L += ["Statystyk przyrostu i odpływu bazy API nie zwróciło.", ""]
 
     L += ["## Formularze zapisu", ""]
     if D.get("formularze") is None:
         L += ["**Tę część audyt pominął.** Klucz API nie ma uprawnienia do odczytu formularzy — GetResponse często tak ustawia zwykłe klucze, to nie jest błąd konta ani audytu. "
-              "Wyniki formularzy (wyświetlenia, zapisy, konwersję) zobaczysz w panelu GetResponse w sekcji Formularze. Nowe pop-upy GetResponse i tak są liczone osobno, poza tym audytem.", ""]
+              "Wyniki formularzy (wyświetlenia, zapisy, konwersję) zobaczysz w panelu GetResponse w sekcji Formularze. Nowe formularze i pop-upy są niżej, w osobnej tabeli.", ""]
     elif not D["formularze"]:
-        L += ["Na koncie nie ma formularzy (klasycznych). Nowe pop-upy GetResponse API pokazuje osobno i ten audyt ich nie liczy.", ""]
+        L += ["Na koncie nie ma formularzy (klasycznych). Nowe formularze i pop-upy są niżej, w osobnej tabeli.", ""]
     else:
         L += ["| Formularz | Stan | Odwiedziny | Zapisy | Konwersja | Uwagi |", "|---|---|---|---|---|---|"]
         for x in D["formularze"][:20]:
-            L.append(f"| {x['nazwa']} | {x['status']} | {zl(x['odwiedziny'])} | {zl(x['zapisy'])} | {f(x['konwersja_proc'])} | {', '.join(x['uwagi'])} |")
-        L += ["", f"Próg „niska konwersja” (poniżej {f(PROG_KONWERSJI_FORMULARZA)} przy co najmniej {MIN_ODWIEDZIN_FORMULARZA} odwiedzinach) to orientacyjna granica z praktyki. Liczby obejmują całe życie formularza. Nowe pop-upy GetResponse nie są tu liczone.", ""]
+            L.append(f"| {x['nazwa']} | {x['status']} | {zl(x['odwiedziny'])} | {zl(x['zapisy'])} | {fk(x, 'odwiedziny')} | {', '.join(x['uwagi'])} |")
+        L += ["", f"Próg „niska konwersja” (poniżej {f(PROG_KONWERSJI_FORMULARZA)} przy co najmniej {MIN_ODWIEDZIN_FORMULARZA} odwiedzinach) to orientacyjna granica z praktyki. Liczby obejmują całe życie formularza.", ""]
+    L += sekcja_miejsc_zapisu(D)
 
     L += ["## Dostarczalność — adres nadawcy", ""]
     if D.get("nadawcy") is None:
@@ -941,7 +1109,9 @@ def raport(D):
             L += [f"- Zamówienia w GetResponse w tym okresie (bez anulowanych i zwróconych): **{zl(s['zamowienia'])}** na {zl(s['suma'])} {s['waluta']}"
                   + (" (liczenie przerwane bezpiecznikiem — sklep bardzo duży)" if s.get("obciete") else "") + ".",
                   f"- Bez przypisanego kontaktu: **{zl(s['bez_kontaktu'])} ({f(s['bez_kontaktu_proc'])})** — klient bez zgody na maile albo błąd synchronizacji; sprawdź na zamówieniach z zaznaczoną zgodą."]
-        if s.get("zamowienia") != 0: L += [f"- Raport sprzedaży GetResponse w tym okresie: {zl(s['raport_zamowienia'])} {odm(int(s['raport_zamowienia'] or 0), 'zamówienie', 'zamówienia', 'zamówień')}, {zl(s['raport_przychod'])} {s['waluta']}. "
+        if s.get("raport_zamowienia") is None and s.get("raport_przychod") is None:
+            L.append("- Raport sprzedaży GetResponse w tym okresie: **brak danych** (API go nie podało).")
+        elif s.get("zamowienia") != 0: L += [f"- Raport sprzedaży GetResponse w tym okresie: {zl(s['raport_zamowienia'])} {odm(int(s['raport_zamowienia'] or 0), 'zamówienie', 'zamówienia', 'zamówień')}, {zl(s['raport_przychod'])} {s['waluta']}. "
               "Jeśli to dużo mniej niż zamówienia powyżej, raport liczy tylko przychód przypisany do maili (zakup po kliknięciu w link) — porównaj z panelem: Raporty → E-commerce."]
         if s.get("przychod_gr") is not None:
             L.append(f"- Przychód przypisany do maili według GetResponse (statystyka dzień po dniu): {zl(s['przychod_gr'])} {s['waluta']}, {zl(s['zamowienia_gr_statystyka'])} {odm(int(s['zamowienia_gr_statystyka'] or 0), 'zamówienie', 'zamówienia', 'zamówień')}. To sprzedaż po kliknięciu w mail, nie cały przychód sklepu.")

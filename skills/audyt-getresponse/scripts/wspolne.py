@@ -7,6 +7,7 @@ audyt uruchomiony ponownie nie zaczyna od zera: odpowiedzi pobrane wcześniej cz
 import datetime as dt
 import hashlib
 import json
+import math
 import os
 import re
 import sys
@@ -15,6 +16,49 @@ import time
 import unicodedata
 
 WAZNOSC_PAMIECI_H = 12
+
+BRAK = "brak danych"  # tekst w raporcie, gdy API nie podało wartości (nigdy nie zamieniamy braku na 0)
+STAN_BEZ_WYNIKOW = "jest, ale API nie podało wyników — sprawdź w panelu"
+
+
+def liczba_albo_brak(x):
+    """Liczba (także zapisana jako tekst, np. "40.00") albo None. Brak wartości w API to NIE zero."""
+    if x is None or isinstance(x, bool):
+        return None
+    try:
+        v = float(x.replace(",", ".") if isinstance(x, str) else x)
+    except (TypeError, ValueError):
+        return None
+    return v if math.isfinite(v) else None
+
+
+def calkowita_albo_brak(x):
+    v = liczba_albo_brak(x)
+    return None if v is None else int(v)
+
+
+def ile(x):
+    """Do sumowania i sortowania: nieznana wartość liczy się jak 0. Nie używaj do pokazywania liczb w raporcie."""
+    return x or 0
+
+
+class BrakDodatku(Exception):
+    """Dodatkowa część audytu (np. sprzedaż jednego automatu) jest niedostępna: brak uprawnień, funkcji w planie albo błąd API.
+    Audyt idzie dalej, a raport mówi, czego brakuje. Podstawowe części nadal przerywają audyt przy błędzie."""
+
+    def __init__(self, kod=None):
+        super().__init__(kod)
+        self.kod = kod
+
+    @property
+    def tylko_ten_element(self):
+        return self.kod in (404, 410)  # np. automat usunięty w trakcie audytu — inne można dalej sprawdzać
+
+    @property
+    def powod(self):
+        if self.kod in (401, 402, 403, 404):
+            return "klucz nie ma do tego dostępu albo plan konta tego nie obejmuje"
+        return f"system mailowy odpowiedział błędem {self.kod}" if self.kod else "system mailowy nie odpowiedział poprawnie"
 
 
 class Postep:

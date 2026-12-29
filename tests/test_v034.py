@@ -172,7 +172,7 @@ class GetResponseSzczelnosc(unittest.TestCase):
             d = [{"campaignId": "L1", "name": f"Lista {EMAIL}"}]
         elif s.startswith("/campaigns/statistics/"):
             d = [{"totalSubscribers": 100, "addedSubscribers": 5, "removedSubscribers": 1}]
-        elif s == "/forms":
+        elif s in ("/forms", "/popups", "/lps"):
             d = []
         elif s == "/from-fields":
             d = [{"email": NADAWCA, "name": "Jan Właściciel", "isActive": "true", "isDefault": "true",
