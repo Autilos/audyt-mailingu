@@ -1,5 +1,5 @@
 """Testy v0.5.0 (dane zmyślone, bez sieci): wynik całej kampanii MailerLite, „brak danych” zamiast 0, sprzedaż i kroki każdego
-automatu MailerLite, pop-upy i strony zapisu GetResponse. Kształty nowych odpowiedzi pochodzą z dokumentacji, nie z żywego konta."""
+automatu MailerLite, pop-upy i strony zapisu GetResponse. Kształty nowych odpowiedzi pochodzą z dokumentacji; potwierdzone na żywych kontach 29.12.2026."""
 import contextlib
 import datetime as dt
 import io

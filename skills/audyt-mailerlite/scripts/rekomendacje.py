@@ -12,10 +12,14 @@ Zasady (źródła: dobre praktyki e-mail marketingu w e-commerce, benchmarki dos
 - limit kontaktu: około 2 maile na 7 dni łącznie z transakcyjnymi;
 - wyniki ocenia się po kliknięciach i sprzedaży, nie po otwarciach.
 """
+import datetime as dt
 
 # Porzucony koszyk i maile po zakupie bywają wysyłane przez sam sklep albo inny serwis — wtedy budowa w systemie
 # mailowym dubluje maile. Rekomendacja zawsze najpierw o to pyta.
 INNY_SYSTEM = ('Najpierw zapytaj, czy sklep nie wysyła już takich maili innym systemem (maile transakcyjne sklepu, wtyczka, osobny serwis wysyłkowy) — jeśli tak, nie buduj tego w systemie mailowym, żeby klient nie dostawał dwóch maili; sprawdź tylko, czy tamte maile wychodzą. ')
+
+# Tyle dni wstecz szukamy wysłanych newsletterów, zanim poradzimy „wznów wysyłki”.
+DNI_REGULARNYCH_WYSYLEK = 30
 
 # (kolejność, tytuł, treść). Kolejność: mniejsza = pilniejsza.
 REKOMENDACJE = {
@@ -35,6 +39,9 @@ REKOMENDACJE = {
         "Ustal limit: około 2 maile na 7 dni na osobę, licząc też automaty i maile transakcyjne. Najbardziej zaangażowanym możesz wysyłać częściej, reszcie rzadziej."),
     "brak_newsletterow": (40, "Wznów regularne wysyłki",
         "Baza, która nie dostaje maili, zapomina o sklepie i przy pierwszej wysyłce po przerwie częściej zgłasza spam. Zacznij od maila do osób aktywnych w ostatnich miesiącach, potem stały rytm, np. raz w tygodniu."),
+    "automat_wylaczony": (48, "Sprawdź automaty, które już masz, ale nie działają",
+        "Taki automat jest już na koncie, więc nie buduj drugiego. Jest wyłączony albo nikt do niego nie wchodzi: otwórz go, sprawdź treść i warunek startu, a potem włącz. "
+        "Jeśli jest wyłączony celowo (np. te maile wysyła sam sklep albo inny serwis), zostaw go wyłączonego, żeby klient nie dostawał dwóch maili."),
     "powitanie_brak": (50, "Zbuduj serię powitalną",
         "Przykładowy układ: dzień 0 — powitanie, obiecany kod (jeśli formularz go obiecuje), jedno zdanie o marce i zapowiedź następnego maila; "
         "dzień 2 — historia marki albo dlaczego ten sklep; dzień 4 — opinie klientów i bestsellery; dzień 6 — poradnik (jak wybrać) z jednym polecanym produktem; "
@@ -106,6 +113,32 @@ def rekomendacja_serii(maile):
     return ("Popraw serię powitalną", " ".join(rady))
 
 
+def za_rzadko(daty, okno_dni, dzis):
+    """Czy radzić „wznów regularne wysyłki”. daty: dni wysyłki newsletterów z okresu audytu (RRRR-MM-DD).
+    Średnia z całego okresu myli, gdy ktoś zaczął wysyłać niedawno — dwie wysyłki w ostatnich 30 dniach wystarczą, żeby nie radzić."""
+    if not okno_dni or len(daty) / (okno_dni / 7) >= 0.5:
+        return False
+    od = (dzis - dt.timedelta(days=DNI_REGULARNYCH_WYSYLEK)).isoformat()
+    return sum(1 for d in daty if str(d)[:10] >= od) < 2
+
+
+def zdania_o_seriach_bez_rady(serie):
+    """serie: [(nazwa, maile)] — serie, dla których rekomendacja_serii nic nie poradziła. Chwalimy tylko tę, w której wysyłane maile
+    mają treść; gdy nie rozpoznaliśmy żadnego maila z treścią, mówimy, że oceny nie ma."""
+    dobre, nieocenione = [], []
+    for nazwa, maile in serie:
+        akt = [m for m in maile if m.get("wlaczony")]
+        klasy = [m["klasa"] for m in ([m for m in akt if m.get("wyslane")] or akt)]
+        (dobre if "WARTOŚCIOWY" in klasy or "MIESZANY" in klasy else nieocenione).append(nazwa)
+    Z = []
+    if dobre:
+        Z.append(f"**Seria powitalna wygląda dobrze** ({', '.join(dobre)}) — ma kilka maili, w tym co najmniej jeden z treścią. Nie zmieniaj jej bez testu.")
+    if nieocenione:
+        Z.append(f"**Przeczytaj serię powitalną** ({', '.join(nieocenione)}). Ma kilka maili, ale audyt nie umiał ocenić części z nich i w żadnym nie rozpoznał poradnika, "
+                 "historii marki ani opinii. Sprawdź, czy choć jeden mail daje coś poza ofertą.")
+    return Z
+
+
 def uloz(klucze, serie=None):
     """klucze: dict klucz → szczegół (str, może być pusty). serie: lista (tytuł, treść, szczegół) z rekomendacja_serii
     dla każdej serii z problemem. Zwraca listę (tytuł, treść, szczegół) w kolejności wykonania."""
@@ -138,6 +171,7 @@ GDZIE = {
     "odplyw_bazy": "panel → Kontakty → statystyki",
     "brak_newsletterow": "panel → Newslettery",
     "automat_zepsuty": "panel → Automatyzacje",
+    "automat_wylaczony": "panel → Automatyzacje → element startowy",
     "powitanie_brak": "panel → Automatyzacje (nowy automat po zapisie)",
     "koszyk_brak": "panel → Automatyzacje (szablon porzuconego koszyka)",
     "formularz_bez_ruchu": "panel → Formularze",

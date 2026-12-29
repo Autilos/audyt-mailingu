@@ -1,5 +1,16 @@
 # Zmiany
 
+## 0.5.1 — 2026-12-29
+
+Nowe części MailerLite sprawdzone na prawdziwym koncie i trzy poprawki rekomendacji (GetResponse i MailerLite).
+
+- **„Wznów regularne wysyłki”**: raport radził to także komuś, kto niedawno zaczął wysyłać newslettery, bo liczył średnią z całego okresu. Teraz nie radzi, gdy w ostatnich 30 dniach wyszły co najmniej dwa.
+- **Automat, który już jest, ale nie działa**: raport radził zbudować nowy. Teraz radzi sprawdzić i włączyć ten, który jest na koncie, i podaje jego nazwę.
+- **„Seria powitalna wygląda dobrze”**: raport pisał tak również wtedy, gdy nie rozpoznał żadnego maila z treścią. Teraz prosi, żeby przeczytać serię samemu.
+- **MailerLite, sprawdzone na prawdziwym koncie**: kształt odpowiedzi o sprzedaży i krokach automatów (same liczby, bez danych osób), zbiorczy wynik kampanii z jedną wersją maila, kod 404 dla automatu, którego nie ma, i kod 422 dla sklepu, którego nie ma.
+- **Nadal niesprawdzone na prawdziwym koncie MailerLite**: sprzedaż automatów w sklepie z zamówieniami, wynik kampanii z kilkoma wersjami maila, odpowiedź przy braku uprawnień oraz to, czy przejścia przez kroki obejmują więcej niż ostatnie miesiące. Lista: `docs/BEZPIECZENSTWO-przeglad.md`.
+- Testy: `tests/test_v051.py`. `landing/przykladowy-raport-audyt-mailingu.pdf` wygenerowany na nowo (`--pokaz --dni 90`).
+
 ## 0.5.0 — 2026-12-29
 
 Dokładniejsze liczby i cztery nowe części raportu. Nadal tylko odczyt i zero danych osobowych.
